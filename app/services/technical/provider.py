@@ -5,7 +5,7 @@ from typing import Protocol
 from app.core.config import get_settings
 from app.services.answer_score_provider import OpenAIAnswerScoreProvider, OpenRouterAnswerScoreProvider
 from app.services.exceptions import AiScoringUnavailableError
-from .policy import Assessment, unique
+from .policy import Assessment, InvalidEvidence, unique
 
 
 logger = logging.getLogger(__name__)
@@ -78,20 +78,23 @@ class SemanticProvider(OpenAIAnswerScoreProvider):
                      RuntimeError: "runtime"}.get(type(exc), "unexpected")
             logger.warning("technical_provider_failure kind=client_%s", label)
             raise AiScoringUnavailableError("Assessment unavailable") from exc
-        envelope = json.loads(response.content, object_pairs_hook=unique)
+        try:
+            envelope = json.loads(response.content, object_pairs_hook=unique)
+        except (json.JSONDecodeError, UnicodeDecodeError, RecursionError):
+            raise InvalidEvidence("provider_envelope_json") from None
         if not isinstance(envelope, dict) or envelope.get("error") is not None:
-            raise ValueError("Invalid provider envelope")
+            raise InvalidEvidence("provider_envelope")
         choices = envelope.get("choices")
         if not isinstance(choices, list) or len(choices) != 1:
-            raise ValueError("Invalid choices")
+            raise InvalidEvidence("provider_choices")
         choice = choices[0]
         if (not isinstance(choice, dict) or choice.get("error") is not None
                 or choice.get("finish_reason") != "stop"):
-            raise ValueError("Incomplete assessment")
+            raise InvalidEvidence("provider_finish")
         message = choice.get("message")
         if (not isinstance(message, dict) or message.get("error") is not None
                 or message.get("refusal") is not None or not message.get("content")):
-            raise ValueError("Invalid message")
+            raise InvalidEvidence("provider_message")
         return message["content"]
 
 

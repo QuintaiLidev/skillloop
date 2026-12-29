@@ -1,4 +1,5 @@
 import json
+import logging
 from collections.abc import Callable
 from typing import Annotated
 
@@ -7,9 +8,12 @@ from fastapi.routing import APIRoute
 
 from app.api.answer_arena import AnswerArenaServiceDep
 from app.services.exceptions import AiScoringUnavailableError
-from app.services.technical.policy import unique
+from app.services.technical.policy import InvalidEvidence, unique
 from app.services.technical.provider import Assessor, configured
 from app.services.technical.scoring import TechnicalRequest, TechnicalResult, Unsupported, evaluate
+
+
+logger = logging.getLogger(__name__)
 
 
 class UniqueJSONRoute(APIRoute):
@@ -50,5 +54,19 @@ def technical_score(
         raise HTTPException(504, "Technical assessment timed out") from None
     except AiScoringUnavailableError:
         raise HTTPException(503, "Technical assessment unavailable") from None
+    except InvalidEvidence as exc:
+        # Only allow application-owned labels; even a custom assessor cannot leak data.
+        label = str(exc)
+        if label not in {
+            "duplicate_field", "payload_type_or_size", "assessment_json",
+            "assessment_schema", "binding_mismatch", "rubric_invalid",
+            "criterion_duplicate", "criterion_unknown", "quote_not_verbatim",
+            "criterion_status", "criterion_coverage", "provider_envelope_json",
+            "provider_envelope", "provider_choices", "provider_finish", "provider_message",
+        }:
+            label = "unknown"
+        logger.warning("technical_evidence_failure kind=%s", label)
+        raise HTTPException(502, "Invalid technical evidence") from None
     except (ValueError, TypeError, AttributeError, RecursionError):
+        logger.warning("technical_evidence_failure kind=unclassified")
         raise HTTPException(502, "Invalid technical evidence") from None

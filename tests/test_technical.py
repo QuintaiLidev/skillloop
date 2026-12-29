@@ -290,3 +290,41 @@ async def test_duplicate_role(arena):
         '"role":', '"role":"sales","role":')
     response = await client.post(URL, content=raw, headers={"content-type": "application/json"})
     assert response.status_code == 422 and not mock.calls
+
+
+@pytest.mark.parametrize(("mutation", "label"), [
+    (lambda d: "not-json-sensitive-probe", "assessment_json"),
+    (lambda d: json.dumps(d | {"request_sha256": "foreign-sensitive-probe"}), "binding_mismatch"),
+    (lambda d: json.dumps(d | {"findings": d["findings"][:-1]}), "criterion_coverage"),
+    (lambda d: json.dumps(d | {"findings": d["findings"] + d["findings"][:1]}), "criterion_duplicate"),
+    (lambda d: json.dumps(d | {"findings": [d["findings"][0] | {"criterion": "sensitive-probe"}, *d["findings"][1:]]}), "criterion_unknown"),
+    (lambda d: json.dumps(d | {"findings": [d["findings"][0] | {"quote": "sensitive-probe"}, *d["findings"][1:]]}), "quote_not_verbatim"),
+    (lambda d: json.dumps(d | {"findings": [d["findings"][0] | {"status": "clear"}, *d["findings"][1:]]}), "criterion_status"),
+    (lambda d: json.dumps(d | {"findings": [d["findings"][0] | {"reason": None}, *d["findings"][1:]]}), "assessment_schema"),
+    (lambda d: json.dumps(d).replace('"request_sha256":', '"request_sha256":"sensitive-probe","request_sha256":'), "duplicate_field"),
+])
+async def test_evidence_diagnostics_keep_public_contract(arena, caplog, mutation, label):
+    client, cards = arena
+    mock = Controlled()
+    mock.mutate = mutation
+    inject(mock)
+    response = await client.post(URL, json=request(cards, answer="private-answer-probe"))
+    assert response.status_code == 502
+    assert response.json() == {"detail": "Invalid technical evidence"}
+    assert f"technical_evidence_failure kind={label}" in caplog.text
+    assert "sensitive-probe" not in caplog.text
+    assert "private-answer-probe" not in caplog.text
+
+
+async def test_untrusted_diagnostic_error_not_logged(arena, caplog):
+    from app.services.technical.policy import InvalidEvidence
+    client, cards = arena
+    mock = Controlled()
+    def failure(_):
+        raise InvalidEvidence("private-answer-probe")
+    mock.assess = failure
+    inject(mock)
+    response = await client.post(URL, json=request(cards))
+    assert response.status_code == 502
+    assert "technical_evidence_failure kind=unknown" in caplog.text
+    assert "private-answer-probe" not in caplog.text

@@ -3,7 +3,7 @@ import hashlib
 import json
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, field_validator
+from pydantic import BaseModel, ConfigDict, ValidationError, field_validator
 
 
 def digest(value: object) -> str:
@@ -12,6 +12,11 @@ def digest(value: object) -> str:
 
 
 Verdict = Literal["PASS", "PARTIAL", "FAIL", "INCONCLUSIVE"]
+
+
+class InvalidEvidence(ValueError):
+    """Stable diagnostic category only; never carries submitted evidence."""
+    pass
 
 
 class StrictModel(BaseModel):
@@ -40,30 +45,41 @@ class Assessment(StrictModel):
 def unique(pairs: list[tuple]) -> dict:
     result = dict(pairs)
     if len(result) != len(pairs):
-        raise ValueError("Duplicate field")
+        raise InvalidEvidence("duplicate_field")
     return result
 
 
 def adjudicate(raw: str, binding: str, answer: str, mandatory: set[str],
                critical: set[str]) -> tuple[Verdict, Assessment]:
     if type(raw) is not str or len(raw) > 32000:
-        raise ValueError("Invalid payload")
-    evidence = Assessment.model_validate(json.loads(raw, object_pairs_hook=unique))
+        raise InvalidEvidence("payload_type_or_size")
+    try:
+        decoded = json.loads(raw, object_pairs_hook=unique)
+    except (json.JSONDecodeError, RecursionError):
+        raise InvalidEvidence("assessment_json") from None
+    try:
+        evidence = Assessment.model_validate(decoded)
+    except ValidationError:
+        raise InvalidEvidence("assessment_schema") from None
     if evidence.request_sha256 != binding:
-        raise ValueError("Foreign evidence")
+        raise InvalidEvidence("binding_mismatch")
     if not mandatory or not critical or mandatory & critical:
-        raise ValueError("Invalid rubric")
+        raise InvalidEvidence("rubric_invalid")
     states = {}
     for row in evidence.findings:
         key = row.criterion
-        if key in states or key not in mandatory | critical or row.quote not in answer:
-            raise ValueError("Invalid criterion or quote")
+        if key in states:
+            raise InvalidEvidence("criterion_duplicate")
+        if key not in mandatory | critical:
+            raise InvalidEvidence("criterion_unknown")
+        if row.quote not in answer:
+            raise InvalidEvidence("quote_not_verbatim")
         allowed = ("met", "unmet") if key in mandatory else ("clear", "detected")
         if row.status not in (*allowed, "unknown", "conflict"):
-            raise ValueError("Invalid status for criterion")
+            raise InvalidEvidence("criterion_status")
         states[key] = row.status
     if states.keys() != mandatory | critical:
-        raise ValueError("Incomplete coverage")
+        raise InvalidEvidence("criterion_coverage")
     values = set(states.values())
     if "detected" in values:
         return "FAIL", evidence
