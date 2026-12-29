@@ -25,6 +25,11 @@ def build_engine_options(database_url: str) -> dict[str, Any]:
 
 
 def create_database_engine(database_url: str) -> Engine:
+    # SQLAlchemy 2.1 changed the implicit PostgreSQL driver to psycopg (v3).
+    # The app installs psycopg2-binary. Keep that driver for implicit URLs,
+    # without rewriting explicitly selected drivers or other database dialects.
+    if database_url.startswith("postgresql://"):
+        database_url = "postgresql+psycopg2://" + database_url[len("postgresql://") :]
     return create_engine(database_url, **build_engine_options(database_url))
 
 
