@@ -211,10 +211,15 @@ async def test_invalid_envelope_and_replay(arena):
     ("openrouter", "index_out_of_range", 502), ("openrouter", "index_wrong_type", 502),
     ("openrouter", "index_foreign_binding", 502),
     ("openrouter", "missing", 503),
+    ("openrouter", "technical_disabled", 503),
+    ("openrouter", "index_criterion_unknown", 502),
+    ("openrouter", "index_criterion_missing", 502),
+    ("openrouter", "index_criterion_status", 502),
 ])
 async def test_sdk_mock_transport(arena, monkeypatch, caplog, backend, scenario, expected):
     client, cards = arena
     settings = Settings(ai_score_backend=backend,
+                        technical_score_enabled=scenario != "technical_disabled",
                         ai_score_provider="rule" if scenario == "disabled" else "ai",
                         openai_api_key="dummy", ai_score_timeout_seconds=7,
                         openrouter_api_key=None if scenario == "missing" else "dummy")
@@ -234,9 +239,13 @@ async def test_sdk_mock_transport(arena, monkeypatch, caplog, backend, scenario,
         def indexed_response(states):
             response = json.loads(Controlled(states=states).assess(payload))
             data = json.loads(payload)
+            mapped = {}
             for row in response["findings"]:
+                criterion = row.pop("criterion")
                 q = row.pop("quote")
                 row["quote_index"] = next(c["index"] for c in data["quote_candidates"] if c["text"] == q)
+                mapped[criterion] = row
+            response["findings"] = mapped
             return json.dumps(response)
         message = {"role": "assistant", "content": indexed_response("uuc")}
         if scenario == "refused":
@@ -246,11 +255,17 @@ async def test_sdk_mock_transport(arena, monkeypatch, caplog, backend, scenario,
         if scenario.startswith("index_"):
             indexed = json.loads(message["content"])
             if scenario == "index_out_of_range":
-                indexed["findings"][0]["quote_index"] = 9999
+                indexed["findings"]["replay"]["quote_index"] = 9999
             elif scenario == "index_wrong_type":
-                indexed["findings"][0]["quote_index"] = "sensitive diagnostic"
-            else:
+                indexed["findings"]["replay"]["quote_index"] = "sensitive diagnostic"
+            elif scenario == "index_foreign_binding":
                 indexed["request_sha256"] = "foreign-binding"
+            elif scenario == "index_criterion_unknown":
+                indexed["findings"]["sensitive diagnostic"] = indexed["findings"].pop("replay")
+            elif scenario == "index_criterion_missing":
+                indexed["findings"].pop("replay")
+            elif scenario == "index_criterion_status":
+                indexed["findings"]["replay"]["status"] = "clear"
             message["content"] = json.dumps(indexed)
         envelope = {
             "id": "mock", "object": "chat.completion", "created": 1, "model": "mock",
@@ -280,11 +295,15 @@ async def test_sdk_mock_transport(arena, monkeypatch, caplog, backend, scenario,
         assert "technical_evidence_failure kind=provider_index_schema" in caplog.text
     if scenario == "index_foreign_binding":
         assert "technical_evidence_failure kind=binding_mismatch" in caplog.text
+    if scenario in ("index_criterion_unknown", "index_criterion_missing"):
+        assert "technical_evidence_failure kind=provider_criterion_coverage" in caplog.text
+    if scenario == "index_criterion_status":
+        assert "technical_evidence_failure kind=criterion_status" in caplog.text
     if scenario == "bad_schema":
         assert "technical_provider_failure status=400 kind=schema" in caplog.text
     if scenario == "auth_error":
         assert "technical_provider_failure status=401 kind=access" in caplog.text
-    if scenario in ("disabled", "missing"):
+    if scenario in ("disabled", "missing", "technical_disabled"):
         assert not calls
         return
     req, = calls
@@ -305,7 +324,14 @@ async def test_sdk_mock_transport(arena, monkeypatch, caplog, backend, scenario,
     candidates = data["quote_candidates"]
     assert candidates and all(c["text"] and c["text"] in answer for c in candidates)
     schema = body["response_format"]["json_schema"]["schema"]
-    assert schema["$defs"]["IndexedFinding"]["properties"]["quote_index"]["enum"] == list(range(len(candidates)))
+    assert schema["properties"]["request_sha256"]["enum"] == [data["request_sha256"]]
+    response_findings = schema["properties"]["findings"]
+    assert set(response_findings["required"]) == set(data["mandatory"]) | set(data["critical"])
+    assert response_findings["additionalProperties"] is False
+    assert response_findings["properties"]["replay"]["properties"]["status"]["enum"] == ["met", "unmet", "unknown", "conflict"]
+    assert response_findings["properties"]["new_key"]["properties"]["status"]["enum"] == ["clear", "detected", "unknown", "conflict"]
+    assert all(f["properties"]["quote_index"]["enum"] == list(range(len(candidates)))
+               for f in response_findings["properties"].values())
     assert data["answer"] == answer and data["question"] == cards[17].question
     if expected == 200:
         assert response.json()["technical"] == "FAIL"
@@ -374,21 +400,22 @@ def test_quote_candidates_are_bounded_and_verbatim(answer):
     assert 1 <= len(candidates) <= 81
     assert len(candidates) == len(set(candidates))
     assert all(0 < len(q) <= 1000 and q.strip() and q in answer for q in candidates)
-    body, schema, choices = provider.indexed_contract(json.dumps({
+    body, schema, choices, keys = provider.indexed_contract(json.dumps({
         "answer": answer, "request_sha256": "fixed", "question": "test",
         "mandatory": {"replay": "replay"}, "critical": {"new_key": "wrong key"},
     }))
     assert choices == candidates
     assert json.loads(body)["answer"] == answer
-    assert schema["$defs"]["IndexedFinding"]["properties"]["quote_index"]["enum"] == list(range(len(choices)))
+    assert keys == ["replay", "new_key"]
+    assert schema["properties"]["findings"]["properties"]["replay"]["properties"]["quote_index"]["enum"] == list(range(len(choices)))
 
 
 def test_indexed_quotes_preserve_binding_and_exact_payload():
     selected = "Verify one debit."
     options = ["Replay the original payment.", selected]
-    response = {"request_sha256": "unchanged", "findings": [
-        {"criterion": "ledger", "status": "met", "quote_index": 1, "reason": "ledger"}]}
-    restored = json.loads(provider.restore_quotes(json.dumps(response), options))
+    response = {"request_sha256": "unchanged", "findings": {
+        "ledger": {"status": "met", "quote_index": 1, "reason": "ledger"}}}
+    restored = json.loads(provider.restore_quotes(json.dumps(response), options, ["ledger"]))
     assert restored == {"request_sha256": "unchanged", "findings": [
         {"criterion": "ledger", "status": "met", "quote": selected, "reason": "ledger"}]}
 
@@ -396,15 +423,28 @@ def test_indexed_quotes_preserve_binding_and_exact_payload():
 @pytest.mark.parametrize("index", [-1, 2, 1.0, True, "1", None])
 def test_invalid_quote_index_rejected_without_fabrication(index):
     from app.services.technical.policy import InvalidEvidence
-    raw = json.dumps({"request_sha256": "fixed", "findings": [{
-        "criterion": "ledger", "status": "met", "quote_index": index, "reason": "ledger"}]})
+    raw = json.dumps({"request_sha256": "fixed", "findings": {
+        "ledger": {"status": "met", "quote_index": index, "reason": "ledger"}}})
     with pytest.raises(InvalidEvidence):
-        provider.restore_quotes(raw, ["one", "two"])
+        provider.restore_quotes(raw, ["one", "two"], ["ledger"])
 
 
 def test_free_text_quote_cannot_bypass_indexed_schema():
     from app.services.technical.policy import InvalidEvidence
-    raw = json.dumps({"request_sha256": "fixed", "findings": [{
-        "criterion": "ledger", "status": "met", "quote": "invented", "reason": "ledger"}]})
+    raw = json.dumps({"request_sha256": "fixed", "findings": {
+        "ledger": {"status": "met", "quote": "invented", "reason": "ledger"}}})
     with pytest.raises(InvalidEvidence, match="provider_index_schema"):
-        provider.restore_quotes(raw, ["one", "two"])
+        provider.restore_quotes(raw, ["one", "two"], ["ledger"])
+
+
+def test_technical_activation_is_independent_and_opt_in():
+    from app.core.config import load_settings
+    assert load_settings({"SKILLLOOP_AI_SCORE_PROVIDER": "ai"}).technical_score_enabled is False
+    assert load_settings({"SKILLLOOP_TECHNICAL_SCORE_ENABLED": "true"}).technical_score_enabled is True
+
+
+def test_duplicate_fixed_criterion_key_rejected():
+    from app.services.technical.policy import InvalidEvidence
+    raw = '{"request_sha256":"fixed","findings":{"ledger":{"status":"met","quote_index":0,"reason":"x"},"ledger":{"status":"unmet","quote_index":0,"reason":"y"}}}'
+    with pytest.raises(InvalidEvidence, match="duplicate_field"):
+        provider.restore_quotes(raw, ["one"], ["ledger"])

@@ -67,7 +67,7 @@ def technical_score(
             "criterion_status", "criterion_coverage", "provider_envelope_json",
             "provider_envelope", "provider_choices", "provider_finish", "provider_message",
             "provider_quote_candidates", "provider_index_payload", "provider_index_schema",
-            "provider_quote_index",
+            "provider_quote_index", "provider_criterion_coverage",
         }:
             label = "unknown"
         logger.warning("technical_evidence_failure kind=%s", label)

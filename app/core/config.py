@@ -35,6 +35,7 @@ class Settings(BaseModel):
     auth_password: str | None = None
     auto_seed_on_startup: bool = True
     auto_seed_path: Path = DEFAULT_AUTO_SEED_PATH
+    technical_score_enabled: bool = False
     ai_score_provider: str = "rule"
     ai_score_backend: str = "openai"
     openai_api_key: str | None = None
@@ -244,6 +245,7 @@ def load_settings(environ: Mapping[str, str] | None = None) -> Settings:
             _read_product_env(env, "AUTO_SEED_PATH", str(DEFAULT_AUTO_SEED_PATH))
             or str(DEFAULT_AUTO_SEED_PATH)
         ),
+        technical_score_enabled=env.get("SKILLLOOP_TECHNICAL_SCORE_ENABLED", "false"),
         ai_score_provider=_read_product_env(env, "AI_SCORE_PROVIDER", "rule"),
         ai_score_backend=_read_product_env(env, "AI_SCORE_BACKEND", "openai"),
         openai_api_key=env.get("OPENAI_API_KEY") or None,

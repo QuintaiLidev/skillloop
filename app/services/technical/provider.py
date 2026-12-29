@@ -43,7 +43,6 @@ class Assessor(Protocol):
 
 
 class IndexedFinding(StrictModel):
-    criterion: str
     status: Literal["met", "unmet", "clear", "detected", "unknown", "conflict"]
     quote_index: int
     reason: str
@@ -51,7 +50,7 @@ class IndexedFinding(StrictModel):
 
 class IndexedAssessment(StrictModel):
     request_sha256: str
-    findings: list[IndexedFinding]
+    findings: dict[str, IndexedFinding]
 
 
 def quote_candidates(answer: str) -> list[str]:
@@ -74,17 +73,48 @@ def quote_candidates(answer: str) -> list[str]:
     return options
 
 
-def indexed_contract(payload: str) -> tuple[str, dict, list[str]]:
+def indexed_contract(payload: str) -> tuple[str, dict, list[str], list[str]]:
     data = json.loads(payload, object_pairs_hook=unique)
     options = quote_candidates(data["answer"])
     data["quote_candidates"] = [{"index": i, "text": q} for i, q in enumerate(options)]
-    schema = IndexedAssessment.model_json_schema()
-    schema["$defs"]["IndexedFinding"]["properties"]["quote_index"]["enum"] = list(range(len(options)))
-    return json.dumps(data, ensure_ascii=False), schema, options
+    mandatory, critical = data["mandatory"], data["critical"]
+    keys = [*mandatory, *critical]
+    if not mandatory or not critical or len(keys) != len(set(keys)):
+        raise InvalidEvidence("rubric_invalid")
+
+    def finding_schema(statuses: list[str]) -> dict:
+        return {
+            "type": "object", "additionalProperties": False,
+            "properties": {
+                "status": {"type": "string", "enum": statuses + ["unknown", "conflict"]},
+                "quote_index": {"type": "integer", "enum": list(range(len(options)))},
+                "reason": {"type": "string"},
+            },
+            "required": ["status", "quote_index", "reason"],
+        }
+
+    # Criterion identity and coverage are supplied by trusted server rubric keys,
+    # not by a model-generated list of names. The server still validates them.
+    schema = {
+        "type": "object", "additionalProperties": False,
+        "properties": {
+            "request_sha256": {"type": "string", "enum": [data["request_sha256"]]},
+            "findings": {
+                "type": "object", "additionalProperties": False,
+                "properties": {
+                    **{key: finding_schema(["met", "unmet"]) for key in mandatory},
+                    **{key: finding_schema(["clear", "detected"]) for key in critical},
+                },
+                "required": keys,
+            },
+        },
+        "required": ["request_sha256", "findings"],
+    }
+    return json.dumps(data, ensure_ascii=False), schema, options, keys
 
 
-def restore_quotes(raw: str, options: list[str]) -> str:
-    """Resolve selected indices to exact source text before normal adjudication."""
+def restore_quotes(raw: str, options: list[str], keys: list[str]) -> str:
+    """Resolve exact rubric IDs and source indices before normal adjudication."""
     if type(raw) is not str or len(raw) > 32000:
         raise InvalidEvidence("provider_index_payload")
     try:
@@ -92,11 +122,14 @@ def restore_quotes(raw: str, options: list[str]) -> str:
         result = IndexedAssessment.model_validate(decoded)
     except (json.JSONDecodeError, RecursionError, ValidationError):
         raise InvalidEvidence("provider_index_schema") from None
+    if set(result.findings) != set(keys):
+        raise InvalidEvidence("provider_criterion_coverage")
     findings = []
-    for row in result.findings:
+    for key in keys:
+        row = result.findings[key]
         if not 0 <= row.quote_index < len(options):
             raise InvalidEvidence("provider_quote_index")
-        findings.append({"criterion": row.criterion, "status": row.status,
+        findings.append({"criterion": key, "status": row.status,
                          "quote": options[row.quote_index], "reason": row.reason})
     return json.dumps({"request_sha256": result.request_sha256, "findings": findings},
                       ensure_ascii=False)
@@ -113,14 +146,16 @@ contradictory claims. For every finding select a quote_index from quote_candidat
 that best supports your explanation; for omissions or absent errors, select the
 nearest relevant existing passage and explain what is missing or absent. Never
 invent evidence or use null or free-text quotes. Do not judge role, fluency or style.
-Return only JSON with request_sha256 and findings. Each finding has exactly
-criterion (literal supplied key), status (allowed label), quote_index (integer
-candidate index), and reason (nonempty explanation). Include all criteria."""
+Return only JSON with request_sha256 and findings. Findings MUST be an object
+whose keys are exactly the keys in the mandatory and critical dictionaries.
+Do not write a list and do not rename the keys or add keys. Each value has exactly
+status (allowed label for that criterion), quote_index (integer candidate index),
+and reason (nonempty explanation). Include every criterion and no extra criteria."""
 
 
 class SemanticProvider(OpenAIAnswerScoreProvider):
     def assess(self, payload: str) -> str:
-        wire_payload, schema, options = indexed_contract(payload)
+        wire_payload, schema, options, keys = indexed_contract(payload)
         try:
             with self._client.with_options(max_retries=0) as client:
                 response = client.chat.completions.with_raw_response.create(
@@ -166,14 +201,14 @@ class SemanticProvider(OpenAIAnswerScoreProvider):
         if (not isinstance(message, dict) or message.get("error") is not None
                 or message.get("refusal") is not None or not message.get("content")):
             raise InvalidEvidence("provider_message")
-        return restore_quotes(message["content"], options)
+        return restore_quotes(message["content"], options, keys)
 
 
 def configured() -> Assessor:
     settings = get_settings()
     router = settings.ai_score_backend == "openrouter"
     key = settings.openrouter_api_key if router else settings.openai_api_key
-    if settings.ai_score_provider != "ai" or not key:
+    if not settings.technical_score_enabled or settings.ai_score_provider != "ai" or not key:
         raise AiScoringUnavailableError("Technical assessment disabled")
     provider = SemanticProvider(
         api_key=key,
