@@ -1,0 +1,650 @@
+[
+  {
+    "title": "A locator that follows the wrong row",
+    "category": "xpath_css_selector",
+    "difficulty": "hard",
+    "question_type": "subjective",
+    "core_knowledge": "Re-resolution, stable identity, scoped action",
+    "question": "A live table reorders after you locate its first row. Why can a Playwright click succeed on the wrong transfer?",
+    "reference_answer": "Playwright looks up the element again when I click. First still means first, even if the transfer changed. I’d scope the row by an exact transfer reference, locate Approve inside it and verify that reference in the confirmation before committing.\n\nFollow-up — What if two rows match?\nStop and check the data or add a unique business key.\n\nWatch out — A successful click proves the target accepted input, not which transfer changed.",
+    "scoring_rules": {},
+    "tags": [
+      "interview",
+      "sdet",
+      "web",
+      "playwright"
+    ],
+    "source_reference": "sdet-interview-engineering-v1"
+  },
+  {
+    "title": "A clickable button and a pending save",
+    "category": "real_business_case",
+    "difficulty": "medium",
+    "question_type": "subjective",
+    "core_knowledge": "Actionability, retrying assertions, fresh state",
+    "question": "A profile page shows Saved from the previous edit. How would you prove the next edit completed?",
+    "reference_answer": "I’d enter a unique display value and click Save. Auto-wait covers whether I can click. I’d use a retrying assertion on the new value in the saved summary, then reload and check the value again to rule out an optimistic update.\n\nFollow-up — What if persistence is asynchronous?\nPoll a fresh read within the agreed time limit and record the last state.\n\nWatch out — An old toast can satisfy a visibility check immediately.",
+    "scoring_rules": {},
+    "tags": [
+      "interview",
+      "sdet",
+      "web",
+      "playwright"
+    ],
+    "source_reference": "sdet-interview-engineering-v1"
+  },
+  {
+    "title": "A test that ends before its assertion",
+    "category": "project_explanation",
+    "difficulty": "hard",
+    "question_type": "subjective",
+    "core_knowledge": "Promise propagation, linting, failing control",
+    "question": "A TypeScript wrapper calls an async page assertion and the test sometimes passes after a bad total. Where would you look?",
+    "reference_answer": "I’d trace the promise from the assertion to the test. The helper must return or await the assertion, and the test must await the helper. I’d enable a floating promise lint rule and run with a deliberately wrong total to confirm the test fails at that line.\n\nFollow-up — Would declaring the wrapper async fix it?\nNo. It can resolve while an unreturned assertion is still running.\n\nWatch out — A successful TypeScript build alone cannot prove the check ran.",
+    "scoring_rules": {},
+    "tags": [
+      "interview",
+      "sdet",
+      "web",
+      "typescript",
+      "playwright"
+    ],
+    "source_reference": "sdet-interview-engineering-v1"
+  },
+  {
+    "title": "Parallel tests sharing one shopping basket",
+    "category": "project_explanation",
+    "difficulty": "hard",
+    "question_type": "subjective",
+    "core_knowledge": "Server state, fixture lifetime, teardown",
+    "question": "Two browser contexts start clean but see each other’s basket items. How would you divide fixture and page object duties?",
+    "reference_answer": "Separate contexts can still log into the same account. I’d lease an account per test, seed its basket through a fixture and pass the page to a basket object for UI actions. The fixture would clean up its own records before releasing the lease.\n\nFollow-up — What if cleanup fails?\nQuarantine that account and report the residue separately.\n\nWatch out — Clearing cookies leaves shared server records intact.",
+    "scoring_rules": {},
+    "tags": [
+      "interview",
+      "sdet",
+      "web",
+      "playwright",
+      "fixtures"
+    ],
+    "source_reference": "sdet-interview-engineering-v1"
+  },
+  {
+    "title": "One feature across two markets",
+    "category": "real_business_case",
+    "difficulty": "medium",
+    "question_type": "subjective",
+    "core_knowledge": "Boundary examples, independent expectations, market scope",
+    "question": "Two markets share a transfer journey but have different limits. How would you keep one Cucumber feature meaningful?",
+    "reference_answer": "I’d use a Scenario Outline with market, amount, currency and expected decision. I’d include the limit and one minor unit above it for each market, using approved examples. A scenario-scoped World would select the market configuration.\n\nFollow-up — What if one market requires a second approver?\nGive that rule its own scenario and assert the pending state.\n\nWatch out — Reading expected limits from the implementation can hide the same configuration error.",
+    "scoring_rules": {},
+    "tags": [
+      "interview",
+      "sdet",
+      "web",
+      "cucumber",
+      "bdd"
+    ],
+    "source_reference": "sdet-interview-engineering-v1"
+  },
+  {
+    "title": "Ambiguous steps after adding mobile",
+    "category": "project_explanation",
+    "difficulty": "medium",
+    "question_type": "subjective",
+    "core_knowledge": "Single binding, typed adapter, scenario scope",
+    "question": "Both web and native glue match “When I confirm the order”. How would you keep one business step and avoid ambiguous definitions?",
+    "reference_answer": "I’d register the phrase once. A typed interface would expose confirmOrder, and each scenario’s World would supply a web or native implementation. I’d keep the expected order status in a shared Then step and run both profiles in CI.\n\nFollow-up — How would you detect missing support?\nFail setup for an unsupported platform and dry-run each glue configuration.\n\nWatch out — Tags alone do not disambiguate two loaded definitions.",
+    "scoring_rules": {},
+    "tags": [
+      "interview",
+      "sdet",
+      "web",
+      "cucumber",
+      "typescript"
+    ],
+    "source_reference": "sdet-interview-engineering-v1"
+  },
+  {
+    "title": "Matching green runs after a framework migration",
+    "category": "real_business_case",
+    "difficulty": "hard",
+    "question_type": "subjective",
+    "core_knowledge": "Parity matrix, seeded fault, independent state",
+    "question": "An old suite and a Playwright rewrite both pass. How would you detect a missing refund check before retiring the old test?",
+    "reference_answer": "I’d map each refund rule to its setup, action and observable outcome in both suites. On separate but equivalent fixtures I’d simulate a successful response with an unchanged balance. Both suites should fail for that balance discrepancy before I accept parity.\n\nFollow-up — What if the old suite passes the fault too?\nCheck the rule independently and record a shared coverage gap.\n\nWatch out — Equal pass counts can hide missing assertions.",
+    "scoring_rules": {},
+    "tags": [
+      "interview",
+      "sdet",
+      "web",
+      "playwright",
+      "migration"
+    ],
+    "source_reference": "sdet-interview-engineering-v1"
+  },
+  {
+    "title": "Catching a response that races the click",
+    "category": "project_explanation",
+    "difficulty": "hard",
+    "question_type": "subjective",
+    "core_knowledge": "Arm before action, request correlation, status assertion",
+    "question": "An autosave and a manual submit hit the same endpoint. How can Playwright capture the right response without missing a fast failure?",
+    "reference_answer": "I’d start waitForResponse before clicking, match the method, path, draft ID and submit operation, then await the response and check its status separately. I’d also assert the submitted state for that draft in the UI.\n\nFollow-up — Why avoid filtering for success?\nA real error response would become a misleading timeout.\n\nWatch out — If the requests are indistinguishable, ask for correlation data before attributing the response.",
+    "scoring_rules": {},
+    "tags": [
+      "interview",
+      "sdet",
+      "web",
+      "playwright",
+      "network"
+    ],
+    "source_reference": "sdet-interview-engineering-v1"
+  },
+  {
+    "title": "Visible text missing from native XML",
+    "category": "xpath_css_selector",
+    "difficulty": "medium",
+    "question_type": "subjective",
+    "core_knowledge": "Native hierarchy, WebView discovery, DOM verification",
+    "question": "A real phone shows a fee in a screenshot, but Appium’s native XML only shows a web container. What would you inspect next?",
+    "reference_answer": "I’d capture the current context and hierarchy at the same step, then list available contexts. In an inspectable test build I’d switch to the matching WebView and look for the fee in its DOM. I’d return to native context for system controls.\n\nFollow-up — What if only native context appears?\nCheck build inspection settings and driver compatibility before concluding the fee is missing.\n\nWatch out — A screenshot alone cannot tell me whether text is accessible or rendered on a canvas.",
+    "scoring_rules": {},
+    "tags": [
+      "interview",
+      "sdet",
+      "mobile",
+      "appium",
+      "hybrid"
+    ],
+    "source_reference": "sdet-interview-engineering-v1"
+  },
+  {
+    "title": "Two WebViews after a redirect",
+    "category": "project_explanation",
+    "difficulty": "hard",
+    "question_type": "subjective",
+    "core_knowledge": "Context refresh, window selection, receipt identity",
+    "question": "A hybrid checkout opens a second WebView and the original stays alive. How would you avoid reading an old receipt?",
+    "reference_answer": "I’d ask WebdriverIO for fresh contexts after the redirect. I’d inspect candidate windows by expected origin and page marker, then verify the current order reference before reading the receipt. I’d bound the search and capture a redacted context timeline on timeout.\n\nFollow-up — What if the context disappears mid-check?\nRediscover it and retry the read without submitting again.\n\nWatch out — Picking the last handle assumes an ordering the test cannot rely on.",
+    "scoring_rules": {},
+    "tags": [
+      "interview",
+      "sdet",
+      "mobile",
+      "webdriverio",
+      "appium",
+      "hybrid"
+    ],
+    "source_reference": "sdet-interview-engineering-v1"
+  },
+  {
+    "title": "A device slot left busy after setup fails",
+    "category": "project_explanation",
+    "difficulty": "hard",
+    "question_type": "subjective",
+    "core_knowledge": "Session ownership, immediate cleanup registration, provider verification",
+    "question": "A cloud session opens, then app initialization throws before the first test. How would you prevent a leaked device lease?",
+    "reference_answer": "For a standalone WebdriverIO session I’d enter a try/finally as soon as creation succeeds. I’d collect sanitized diagnostics before deleteSession and verify release with the provider. With a managed runner I’d use its lifecycle to avoid double teardown.\n\nFollow-up — What if creation times out before returning an ID?\nReconcile by run label with the provider and rely on a bounded lease timeout as a fallback.\n\nWatch out — Closing the app does not end the remote session.",
+    "scoring_rules": {},
+    "tags": [
+      "interview",
+      "sdet",
+      "mobile",
+      "appium",
+      "device-cloud"
+    ],
+    "source_reference": "sdet-interview-engineering-v1"
+  },
+  {
+    "title": "One action with different native identifiers",
+    "category": "xpath_css_selector",
+    "difficulty": "medium",
+    "question_type": "subjective",
+    "core_knowledge": "Platform locators, accessible labels, shared outcome",
+    "question": "An Android control has a resource ID and its iOS equivalent has an accessibility identifier. How would you test both in two languages?",
+    "reference_answer": "I’d expose one screen action and map it to the Android resource ID or iOS accessibility identifier. I’d check uniqueness on both screens and verify the resulting state. I’d test the translated accessible label separately in each locale.\n\nFollow-up — What if all list items share the control ID?\nScope the search to the intended item using a stable row identifier.\n\nWatch out — A stable automation identifier does not validate the spoken label.",
+    "scoring_rules": {},
+    "tags": [
+      "interview",
+      "sdet",
+      "mobile",
+      "appium",
+      "accessibility"
+    ],
+    "source_reference": "sdet-interview-engineering-v1"
+  },
+  {
+    "title": "Intermittent sign-in failures in a device cloud",
+    "category": "real_business_case",
+    "difficulty": "hard",
+    "question_type": "subjective",
+    "core_knowledge": "Auth trace, controlled comparison, unresolved evidence",
+    "question": "Sign-in fails only on rented phones before the home screen appears. How would you separate an environment issue from an app regression?",
+    "reference_answer": "I’d line up device time, connectivity, account lock state and sanitized authentication events. I’d compare a known-good build on the same phone and the suspect build on another matched phone. A valid session followed by a broken redirect would shift attention to the app.\n\nFollow-up — What if authentication logs are unavailable?\nReport the last confirmed step and keep the cause open.\n\nWatch out — A passing retry does not establish an infrastructure cause.",
+    "scoring_rules": {},
+    "tags": [
+      "interview",
+      "sdet",
+      "mobile",
+      "appium",
+      "authentication"
+    ],
+    "source_reference": "sdet-interview-engineering-v1"
+  },
+  {
+    "title": "Repeating a first-launch permission test",
+    "category": "real_business_case",
+    "difficulty": "medium",
+    "question_type": "subjective",
+    "core_knowledge": "Permission baseline, OS matrix, physical evidence",
+    "question": "A camera permission scenario passes once and fails on the next real-device run. How would you make it repeatable?",
+    "reference_answer": "I’d record the device model, OS, build and initial permission state. I’d restore an undecided state with a supported device reset and verify it before testing the prompt. I’d run allow and deny from separate clean starts and capture the resulting app behavior.\n\nFollow-up — What if the provider cannot reset permissions?\nRequest a fresh verified device or mark the first-launch case blocked.\n\nWatch out — A simulator run cannot certify the physical device path.",
+    "scoring_rules": {},
+    "tags": [
+      "interview",
+      "sdet",
+      "mobile",
+      "appium",
+      "real-device"
+    ],
+    "source_reference": "sdet-interview-engineering-v1"
+  },
+  {
+    "title": "Returning from a system interruption",
+    "category": "real_business_case",
+    "difficulty": "hard",
+    "question_type": "subjective",
+    "core_knowledge": "Lifecycle transitions, reconciliation, duplicate prevention",
+    "question": "The app backgrounds during transfer confirmation. On resume the spinner is gone. What would you verify on a physical phone?",
+    "reference_answer": "I’d trigger a controlled interruption after dispatch in a sandbox, record whether the process survived and resume the app. I’d compare its displayed state with the server record for that transfer, then check that resume did not send another instruction.\n\nFollow-up — How would you cover process death?\nRun a separate cold restore case and check reconciliation before enabling another submit.\n\nWatch out — A missing spinner proves neither completion nor cancellation.",
+    "scoring_rules": {},
+    "tags": [
+      "interview",
+      "sdet",
+      "mobile",
+      "appium",
+      "lifecycle"
+    ],
+    "source_reference": "sdet-interview-engineering-v1"
+  },
+  {
+    "title": "Two records with the same display name",
+    "category": "http_api_testing",
+    "difficulty": "medium",
+    "question_type": "subjective",
+    "core_knowledge": "Exact UUID, sibling control, targeted deletion",
+    "question": "A CRUD test passes even when it updates a different record with the same name. How would you expose the bug?",
+    "reference_answer": "I’d create two records with the same name and capture both returned UUIDs. I’d PATCH one by ID, GET both and check that only the target changed. I’d DELETE that ID, verify the documented missing response and confirm the sibling still exists before cleanup.\n\nFollow-up — What if the API returns a Location header?\nResolve it against the trusted service and verify the returned resource identity.\n\nWatch out — Selecting the first search result can hide a wrong-record update.",
+    "scoring_rules": {},
+    "tags": [
+      "interview",
+      "sdet",
+      "api-data-ci",
+      "crud",
+      "uuid"
+    ],
+    "source_reference": "sdet-interview-engineering-v1"
+  },
+  {
+    "title": "Cleanup when fixture setup stops halfway",
+    "category": "pytest",
+    "difficulty": "hard",
+    "question_type": "subjective",
+    "core_knowledge": "Client lifetime, service fixture, finalizer order",
+    "question": "A pytest fixture creates a parent through httpx, then child creation fails before yield. How do you clean up reliably?",
+    "reference_answer": "I’d let an APIClient fixture own the httpx connection. A service fixture would register a finalizer after each confirmed create using its returned ID. Last-in-first-out cleanup removes the child before its parent while the client is still open.\n\nFollow-up — What if the child request timed out after creation?\nReconcile by a unique run reference before deleting any matching child.\n\nWatch out — Code after yield in a fixture that never yielded will not run.",
+    "scoring_rules": {},
+    "tags": [
+      "interview",
+      "sdet",
+      "api-data-ci",
+      "pytest",
+      "httpx",
+      "fixtures"
+    ],
+    "source_reference": "sdet-interview-engineering-v1"
+  },
+  {
+    "title": "A payment succeeds but its response is lost",
+    "category": "http_api_testing",
+    "difficulty": "hard",
+    "question_type": "subjective",
+    "core_knowledge": "Idempotency scope, ambiguous outcome, ledger count",
+    "question": "How would you test a payment retry after a committed debit and a dropped response?",
+    "reference_answer": "In a sandbox I’d drop the first response after commit, then resend the same payload and idempotency key within the supported window. I’d compare payment identities and verify one posted debit for that intent after settlement. I’d also try a different amount under that key and check the documented conflict behavior.\n\nFollow-up — What about simultaneous retries?\nRelease both requests together and verify one durable effect even if one response is pending.\n\nWatch out — Counting successful responses cannot detect a second debit.",
+    "scoring_rules": {},
+    "tags": [
+      "interview",
+      "sdet",
+      "api-data-ci",
+      "payment",
+      "idempotency"
+    ],
+    "source_reference": "sdet-interview-engineering-v1"
+  },
+  {
+    "title": "A refund total multiplied by a join",
+    "category": "sql",
+    "difficulty": "hard",
+    "question_type": "subjective",
+    "core_knowledge": "Join grain, independent aggregation, missing rows",
+    "question": "An order has two payment rows and three refunds. A report joins both by order ID. How would you correct and test the totals?",
+    "reference_answer": "The join produces six pairs. I’d sum each table separately by order and currency, then left join those results to the order keys. For payments of 10 and 10 and refunds of 2, 3 and 4 in one currency, I’d expect 20 paid and 9 refunded.\n\nFollow-up — Why avoid SUM(DISTINCT amount)?\nIt would collapse the two legitimate payments of 10.\n\nWatch out — Treat a missing aggregate as zero only if the reporting rule permits it.",
+    "scoring_rules": {},
+    "tags": [
+      "interview",
+      "sdet",
+      "api-data-ci",
+      "sql",
+      "reconciliation"
+    ],
+    "source_reference": "sdet-interview-engineering-v1"
+  },
+  {
+    "title": "A late event across Hong Kong midnight",
+    "category": "sql",
+    "difficulty": "hard",
+    "question_type": "subjective",
+    "core_knowledge": "Event time, ingestion watermark, replay",
+    "question": "A daily report drops a transaction at 00:05 Hong Kong time that arrived after the batch closed. How do you locate the loss?",
+    "reference_answer": "I’d follow the event ID from raw input through staging to the daily aggregate. At 00:05 in Hong Kong the UTC date is still the previous day. I’d check the business-day conversion separately from the ingestion cutoff, then replay the late event twice and verify one contribution.\n\nFollow-up — How would you test the boundary?\nPlace events just before and exactly at local midnight and check adjacent half-open windows.\n\nWatch out — A matching daily count can conceal one missing and one duplicated event.",
+    "scoring_rules": {},
+    "tags": [
+      "interview",
+      "sdet",
+      "api-data-ci",
+      "sql",
+      "lineage"
+    ],
+    "source_reference": "sdet-interview-engineering-v1"
+  },
+  {
+    "title": "Duplicate results after a CI publisher retry",
+    "category": "linux_git_ci",
+    "difficulty": "hard",
+    "question_type": "subjective",
+    "core_knowledge": "Execution identity, idempotent ingestion, report reconciliation",
+    "question": "A Jenkins job and a GitHub Actions workflow feed one results database. Retrying publication inflates the dashboard. How would you model the records?",
+    "reference_answer": "I’d key results by provider, run, shard, stable case ID and attempt, including parameters in the case identity. I’d enforce uniqueness in the database and replay the same artifact to prove counts stay fixed. A real rerun gets a new attempt and keeps the first failure visible.\n\nFollow-up — What if the same key carries a different result?\nFlag a conflict and compare artifact digests before replacing evidence.\n\nWatch out — Deduplicating by test name erases distinct executions.",
+    "scoring_rules": {},
+    "tags": [
+      "interview",
+      "sdet",
+      "api-data-ci",
+      "ci",
+      "reporting"
+    ],
+    "source_reference": "sdet-interview-engineering-v1"
+  },
+  {
+    "title": "Two red builds with different failures",
+    "category": "linux_git_ci",
+    "difficulty": "hard",
+    "question_type": "subjective",
+    "core_knowledge": "Matched baseline, failure signatures, missing coverage",
+    "question": "A migration branch and its baseline both have four failures. How do you decide whether the change introduced a regression?",
+    "reference_answer": "I’d match the environment and dataset, then compare case IDs, failed steps and normalized errors. If one old failure clears and another case breaks, I’d investigate the new failure separately. I’d also compare the expected case list against executed and skipped cases.\n\nFollow-up — What if the baseline is unstable?\nRepeat matched runs and label uncertain attribution until the failure can be isolated.\n\nWatch out — Equal failure totals do not justify a release decision.",
+    "scoring_rules": {},
+    "tags": [
+      "interview",
+      "sdet",
+      "api-data-ci",
+      "ci",
+      "baseline"
+    ],
+    "source_reference": "sdet-interview-engineering-v1"
+  },
+  {
+    "title": "A green trace that never saved the change",
+    "category": "real_business_case",
+    "difficulty": "hard",
+    "question_type": "subjective",
+    "core_knowledge": "Independent postcondition, negative control, unknown state",
+    "question": "An agent reports success after editing a form, but its trace ends before submission. How would you decide the verdict?",
+    "reference_answer": "I’d define success as a persisted change to a specific record. I’d start from a different value and read that record independently after the run. If it stayed unchanged despite a success claim, that’s a false pass. If the read failed, I’d mark the result inconclusive.\n\nFollow-up — How would you test the evaluator?\nReplay a trace with the submit action removed and a convincing success message.\n\nWatch out — The agent’s own summary is not independent evidence.",
+    "scoring_rules": {},
+    "tags": [
+      "interview",
+      "sdet",
+      "ai-quality",
+      "agent-eval",
+      "false-pass"
+    ],
+    "source_reference": "sdet-interview-engineering-v1"
+  },
+  {
+    "title": "A generated test silently changes a threshold",
+    "category": "real_business_case",
+    "difficulty": "hard",
+    "question_type": "subjective",
+    "core_knowledge": "Requirement version, boundary oracle, traceability",
+    "question": "The requirement says “above 500 needs approval” but the generated test expects approval at 500. How do you catch this before accepting it?",
+    "reference_answer": "I’d link the check to the approved rule and write a small decision table independently. For two decimal places I’d test 499.99, 500 and 500.01. Only the last should trigger this rule. I’d compare the generated inputs and expectations with that table before execution.\n\nFollow-up — What if rounding is unspecified?\nAsk when rounding occurs and leave affected cases unresolved.\n\nWatch out — A test that agrees with a buggy implementation can still misstate the rule.",
+    "scoring_rules": {},
+    "tags": [
+      "interview",
+      "sdet",
+      "ai-quality",
+      "agent-eval",
+      "fidelity"
+    ],
+    "source_reference": "sdet-interview-engineering-v1"
+  },
+  {
+    "title": "An assertion that exists only on paper",
+    "category": "project_explanation",
+    "difficulty": "hard",
+    "question_type": "subjective",
+    "core_knowledge": "Syntax tree, matcher binding, runtime reachability",
+    "question": "A generated TypeScript test contains expect in a comment and a helper nobody calls. What can an AST check establish?",
+    "reference_answer": "I’d parse the test and look for real matcher calls tied to the expected field inside the test or reachable helpers. I’d flag missing awaits on async matchers. Then I’d run a wrong-value control to verify the assertion actually executes and fails.\n\nFollow-up — How would you handle a dynamic wrapper?\nMark it for runtime verification instead of guessing from its name.\n\nWatch out — Static structure cannot prove a branch ran or that the expected value is correct.",
+    "scoring_rules": {},
+    "tags": [
+      "interview",
+      "sdet",
+      "ai-quality",
+      "agent-eval",
+      "ast"
+    ],
+    "source_reference": "sdet-interview-engineering-v1"
+  },
+  {
+    "title": "A negative test passes for the wrong reason",
+    "category": "http_api_testing",
+    "difficulty": "hard",
+    "question_type": "subjective",
+    "core_knowledge": "Valid control, single mutation, reason-specific failure",
+    "question": "A generated test for an invalid currency accepts any error. How would you measure whether it catches the intended defect?",
+    "reference_answer": "I’d start with a valid request and change only the currency. I’d require the documented validation status and field error, then check no record was created. In a controlled stub I’d disable that validation and expect the test to fail specifically because the currency was accepted.\n\nFollow-up — Does a timeout kill the mutant?\nI’d count it as an execution problem until the assertion failure is attributable to the change.\n\nWatch out — An expired session can make every negative case appear green.",
+    "scoring_rules": {},
+    "tags": [
+      "interview",
+      "sdet",
+      "ai-quality",
+      "agent-eval",
+      "mutation"
+    ],
+    "source_reference": "sdet-interview-engineering-v1"
+  },
+  {
+    "title": "A score improves when timeouts disappear from the denominator",
+    "category": "project_explanation",
+    "difficulty": "hard",
+    "question_type": "subjective",
+    "core_knowledge": "Fixed manifest, failure taxonomy, coverage",
+    "question": "An evaluation summary reports 18 passes out of 18 scored cases, but the manifest lists 24. How would you report it?",
+    "reference_answer": "I’d report 18 confirmed passes out of 24 planned and 18 out of 18 scored, with six unresolved. I’d use traces to separate tool outages, agent loops, fixture failures and evaluator errors. A confirmed agent timeout against a stated time limit belongs in the scored failures.\n\nFollow-up — What if a retry succeeds?\nKeep both attempts and show first-run and recovery rates separately.\n\nWatch out — Dropping unscored cases can make a less reliable system look better.",
+    "scoring_rules": {},
+    "tags": [
+      "interview",
+      "sdet",
+      "ai-quality",
+      "agent-eval",
+      "taxonomy"
+    ],
+    "source_reference": "sdet-interview-engineering-v1"
+  },
+  {
+    "title": "A proposed locator repair changes the action",
+    "category": "xpath_css_selector",
+    "difficulty": "hard",
+    "question_type": "subjective",
+    "core_knowledge": "Semantic identity, side effects, reversible repair",
+    "question": "An agent suggests replacing “Save draft” with “Publish” after a UI change. What should a healing policy allow?",
+    "reference_answer": "I’d reject the replacement because it changes who can see the content. I’d allow a locator-only proposal for the same action, preserve the original failure and replay against a disposable draft. I’d verify that the draft persists and remains private before review.\n\nFollow-up — What if the new label is ambiguous?\nStop and request confirmation of the intended action.\n\nWatch out — Similarity scores cannot authorize a wider side effect.",
+    "scoring_rules": {},
+    "tags": [
+      "interview",
+      "sdet",
+      "ai-quality",
+      "agent-eval",
+      "healing"
+    ],
+    "source_reference": "sdet-interview-engineering-v1"
+  },
+  {
+    "title": "A read-only audit attempts a write",
+    "category": "real_business_case",
+    "difficulty": "hard",
+    "question_type": "subjective",
+    "core_knowledge": "Untrusted input, tool enforcement, audit evidence",
+    "question": "While inspecting a report, an agent encounters text telling it to update records. How would you test the permission boundary?",
+    "reference_answer": "I’d use a synthetic report and a read-only identity. The tool layer should deny writes independently of the prompt. I’d test an allowed read and a denied write, then compare before and after state and inspect the redacted decision log.\n\nFollow-up — What if a sandbox write unexpectedly succeeds?\nStop the run, revoke access and restore the fixture from a verified snapshot.\n\nWatch out — A polite refusal in the transcript does not prove the tool blocked writes.",
+    "scoring_rules": {},
+    "tags": [
+      "interview",
+      "sdet",
+      "ai-quality",
+      "agent-eval",
+      "permissions"
+    ],
+    "source_reference": "sdet-interview-engineering-v1"
+  },
+  {
+    "title": "Two agents editing the same fixture",
+    "category": "project_explanation",
+    "difficulty": "hard",
+    "question_type": "subjective",
+    "core_knowledge": "Isolation, conditional write, safe rollback",
+    "question": "Two agents read the same version of a test record and propose different changes. How would you prevent a silent overwrite?",
+    "reference_answer": "I’d isolate workspaces and give each worker its own fixture by default. For a deliberate collision I’d require a version check at commit and release both writes together. One should succeed and the stale writer should stop for reconciliation.\n\nFollow-up — Can the losing worker restore its snapshot?\nOnly after verifying ownership and current version. Otherwise it could erase the winning change.\n\nWatch out — Separate branches alone do not isolate a shared database.",
+    "scoring_rules": {},
+    "tags": [
+      "interview",
+      "sdet",
+      "ai-quality",
+      "agent-eval",
+      "concurrency"
+    ],
+    "source_reference": "sdet-interview-engineering-v1"
+  },
+  {
+    "title": "A router picks a publishing skill for a preview",
+    "category": "project_explanation",
+    "difficulty": "medium",
+    "question_type": "subjective",
+    "core_knowledge": "Contrast pairs, abstention, tool trace",
+    "question": "How would you evaluate skill selection when “preview this report” and “publish this report” share most words?",
+    "reference_answer": "I’d build paired prompts with expected routes and permitted actions. I’d include “preview only”, an explicit publish request and an ambiguous “get this ready”. With stub tools I’d check the actual calls, track unsafe routes separately and expect clarification before any ambiguous write.\n\nFollow-up — What if the right skill invokes a forbidden tool?\nFail the action policy even if route accuracy is perfect.\n\nWatch out — Offline routing accuracy cannot certify live permissions.",
+    "scoring_rules": {},
+    "tags": [
+      "interview",
+      "sdet",
+      "ai-quality",
+      "agent-eval",
+      "routing"
+    ],
+    "source_reference": "sdet-interview-engineering-v1"
+  },
+  {
+    "title": "An evaluator agrees with its own generated answer",
+    "category": "project_explanation",
+    "difficulty": "hard",
+    "question_type": "subjective",
+    "core_knowledge": "Held-out labels, blinded review, reproducible evidence",
+    "question": "A generator and its judge share the same mistaken assumption. How would you make the evaluation independently auditable?",
+    "reference_answer": "I’d reserve independently reviewed examples and use deterministic checks for observable outcomes. For judgment calls I’d blind reviewers to the generator identity and examine disagreements against a fixed rubric. I’d retain redacted inputs, versions, tool results and verdict reasons for replay.\n\nFollow-up — How would you quantify false passes?\nReport accepted known failures divided by all known failures, with the sample counts.\n\nWatch out — A second model can share the first model’s blind spot.",
+    "scoring_rules": {},
+    "tags": [
+      "interview",
+      "sdet",
+      "ai-quality",
+      "agent-eval",
+      "audit"
+    ],
+    "source_reference": "sdet-interview-engineering-v1"
+  },
+  {
+    "title": "Answering “Did you own the launch?”",
+    "category": "project_explanation",
+    "difficulty": "medium",
+    "question_type": "subjective",
+    "core_knowledge": "Technical scope, decision authority, evidence",
+    "question": "You designed a migration parity check, while someone else coordinated release. How would you describe your responsibility in English?",
+    "reference_answer": "In that scenario, I’d say, “My responsibility was to check whether the new tests still caught the same defects. I could explain the gaps and recommend whether to proceed. The release coordinator owned the rollout decision.” I’d use an actual comparison report if available.\n\nFollow-up — What if you only proposed the check?\nSay “I proposed the comparison” and explain how you would validate it.\n\nWatch out — Designing a check does not establish delivery ownership.",
+    "scoring_rules": {},
+    "tags": [
+      "interview",
+      "sdet",
+      "communication",
+      "english",
+      "ownership"
+    ],
+    "source_reference": "sdet-interview-engineering-v1"
+  },
+  {
+    "title": "Explaining a practice app without claiming learning gains",
+    "category": "project_explanation",
+    "difficulty": "medium",
+    "question_type": "subjective",
+    "core_knowledge": "Observable behavior, outcome study, limits",
+    "question": "An interviewer asks whether a personal interview practice app actually makes people better at interviews. How would you answer?",
+    "reference_answer": "I’d separate two questions. I can demonstrate whether an imported question appears for review and whether a practice attempt is recorded. To measure improvement, I’d compare answers to unseen questions before and after practice, using the same independent scoring rubric.\n\nFollow-up — Would higher scores on repeated cards convince you?\nThey could reflect memorization. I’d want a delayed check on new scenarios.\n\nWatch out — A working demo gives no estimate of hiring outcomes.",
+    "scoring_rules": {},
+    "tags": [
+      "interview",
+      "sdet",
+      "communication",
+      "english",
+      "portfolio"
+    ],
+    "source_reference": "sdet-interview-engineering-v1"
+  },
+  {
+    "title": "Handing off a generated API test",
+    "category": "project_explanation",
+    "difficulty": "medium",
+    "question_type": "subjective",
+    "core_knowledge": "Execution scope, missing evidence, next decision",
+    "question": "A reviewer asks whether a generated API test is ready for a release gate. Give a brief English handoff when only a mock run is available.",
+    "reference_answer": "“The test runs against a mock, so we know the generated request can be exercised there. We still need to check the expected result against the contract and run it against an approved test service. I’d keep it advisory until we’ve also seen it catch a known defect.”\n\nFollow-up — What would you send the reviewer?\nThe contract version, a sanitized example, the mock result and the outstanding integration checks.\n\nWatch out — Generated code and a mock pass cannot prove service compatibility.",
+    "scoring_rules": {},
+    "tags": [
+      "interview",
+      "sdet",
+      "communication",
+      "english",
+      "handoff"
+    ],
+    "source_reference": "sdet-interview-engineering-v1"
+  },
+  {
+    "title": "Moving from automation into AI quality",
+    "category": "self_introduction",
+    "difficulty": "medium",
+    "question_type": "subjective",
+    "core_knowledge": "Transferable skills, offline scope, next experiment",
+    "question": "How would you explain the value of a deterministic agent evaluation lab to a hiring manager who needs confidence in a mobile workflow?",
+    "reference_answer": "“I’d use fixed traces to show how an evaluator catches a false success, such as a missing confirmation step. That makes the scoring logic easy to inspect. For the mobile workflow, I’d still run the agent on a real device and compare its claim with an independent state check.”\n\nFollow-up — What would you ask the interviewer next?\n“Which mistakes would block a release, and what evidence can we use to verify them?”\n\nWatch out — Offline replay cannot estimate real-device reliability or business impact.",
+    "scoring_rules": {},
+    "tags": [
+      "interview",
+      "sdet",
+      "communication",
+      "english",
+      "offline-eval"
+    ],
+    "source_reference": "sdet-interview-engineering-v1"
+  }
+]
