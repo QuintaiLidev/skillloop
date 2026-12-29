@@ -205,11 +205,12 @@ async def test_invalid_envelope_and_replay(arena):
       for case in ("top", "choice", "message", "duplicate")),
     ("openai", "ok", 200), ("openrouter", "ok", 200),
     ("openai", "timeout", 504), ("openai", "error", 503),
+    ("openrouter", "bad_schema", 503), ("openrouter", "auth_error", 503),
     ("openai", "refused", 502), ("openai", "truncated", 502),
     ("openai", "malformed", 502), ("openai", "disabled", 503),
     ("openrouter", "missing", 503),
 ])
-async def test_sdk_mock_transport(arena, monkeypatch, backend, scenario, expected):
+async def test_sdk_mock_transport(arena, monkeypatch, caplog, backend, scenario, expected):
     client, cards = arena
     settings = Settings(ai_score_backend=backend,
                         ai_score_provider="rule" if scenario == "disabled" else "ai",
@@ -224,6 +225,9 @@ async def test_sdk_mock_transport(arena, monkeypatch, backend, scenario, expecte
             raise httpx.ReadTimeout("sensitive diagnostic", request=req)
         if scenario == "error":
             return httpx.Response(500, request=req, text="sensitive diagnostic")
+        if scenario in ("bad_schema", "auth_error"):
+            return httpx.Response(400 if scenario == "bad_schema" else 401, request=req,
+                json={"error": {"message": "Invalid schema for json_schema: sensitive diagnostic"}})
         payload = json.loads(req.content)["messages"][1]["content"]
         message = {"role": "assistant", "content": Controlled(states="uuc").assess(payload)}
         if scenario == "refused":
@@ -251,6 +255,11 @@ async def test_sdk_mock_transport(arena, monkeypatch, backend, scenario, expecte
     response = await client.post(URL, json=request(cards, answer=answer))
     assert response.status_code == expected, response.text
     assert "sensitive diagnostic" not in response.text
+    assert "sensitive diagnostic" not in caplog.text
+    if scenario == "bad_schema":
+        assert "technical_provider_failure status=400 kind=schema" in caplog.text
+    if scenario == "auth_error":
+        assert "technical_provider_failure status=401 kind=access" in caplog.text
     if scenario in ("disabled", "missing"):
         assert not calls
         return

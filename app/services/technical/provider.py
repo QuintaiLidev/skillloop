@@ -1,10 +1,36 @@
 import json
+import logging
 from typing import Protocol
 
 from app.core.config import get_settings
 from app.services.answer_score_provider import OpenAIAnswerScoreProvider, OpenRouterAnswerScoreProvider
 from app.services.exceptions import AiScoringUnavailableError
 from .policy import Assessment, unique
+
+
+logger = logging.getLogger(__name__)
+
+
+def _http_failure_kind(status: int, body: object) -> str:
+    """Return a fixed safe label; never emit provider bodies or exception text."""
+    if status in (401, 403):
+        return "access"
+    if status == 402:
+        return "credits"
+    if status == 429:
+        return "rate_limit"
+    try:
+        detail = json.dumps(body, ensure_ascii=False).lower()
+    except (TypeError, ValueError, RecursionError):
+        detail = ""
+    if any(term in detail for term in ("invalid schema", "schema validation", "invalid json schema",
+                                       "additionalproperties", "json_schema", "$defs", "\"$ref\"")):
+        return "schema"
+    if any(term in detail for term in ("response_format", "structured output", "requested parameters")):
+        return "format_support"
+    if any(term in detail for term in ("no endpoints", "model not found", "not available", "not supported")):
+        return "routing"
+    return "http_error"
 
 
 class Assessor(Protocol):
@@ -38,8 +64,19 @@ class SemanticProvider(OpenAIAnswerScoreProvider):
                     }},
                 )
         except self._timeout_error as exc:
+            logger.warning("technical_provider_failure kind=timeout")
             raise TimeoutError from exc
+        except self._api_status_error as exc:
+            logger.warning("technical_provider_failure status=%d kind=%s", exc.status_code,
+                           _http_failure_kind(exc.status_code, exc.body))
+            raise AiScoringUnavailableError("Assessment unavailable") from exc
+        except self._api_connection_error as exc:
+            logger.warning("technical_provider_failure kind=connection")
+            raise AiScoringUnavailableError("Assessment unavailable") from exc
         except Exception as exc:
+            label = {AttributeError: "attribute", TypeError: "type", ValueError: "value",
+                     RuntimeError: "runtime"}.get(type(exc), "unexpected")
+            logger.warning("technical_provider_failure kind=client_%s", label)
             raise AiScoringUnavailableError("Assessment unavailable") from exc
         envelope = json.loads(response.content, object_pairs_hook=unique)
         if not isinstance(envelope, dict) or envelope.get("error") is not None:
