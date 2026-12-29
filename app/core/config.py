@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import re
 from collections.abc import Mapping
 from functools import lru_cache
 from pathlib import Path
@@ -18,7 +19,7 @@ PRODUCT_NAME = "SkillLoop"
 
 
 class Settings(BaseModel):
-    model_config = ConfigDict(frozen=True)
+    model_config = ConfigDict(frozen=True, hide_input_in_errors=True)
 
     app_name: str = PRODUCT_NAME
     api_v1_prefix: str = "/api/v1"
@@ -27,6 +28,8 @@ class Settings(BaseModel):
     testing: bool = False
     host: str = "127.0.0.1"
     port: int = 8000
+    web_login: bool = False
+    web_origin: str | None = None
     auth_enabled: bool = False
     auth_username: str | None = None
     auth_password: str | None = None
@@ -156,6 +159,12 @@ class Settings(BaseModel):
 
     @model_validator(mode="after")
     def validate_auth_credentials(self) -> Settings:
+        if self.web_login:
+            if not self.auth_enabled or not re.fullmatch(
+                r"https://[a-z0-9]+(?:[.-][a-z0-9]+)*(?::[1-9][0-9]{0,4})?",
+                self.web_origin or "",
+            ):
+                raise ValueError("Web login requires auth and a canonical HTTPS origin.")
         if self.auth_enabled and (
             not self.auth_username or not self.auth_password
         ):
@@ -222,6 +231,8 @@ def load_settings(environ: Mapping[str, str] | None = None) -> Settings:
         testing=testing,
         host=_read_product_env(env, "HOST", "127.0.0.1") or "127.0.0.1",
         port=_read_int(_read_product_env(env, "PORT"), 8000),
+        web_login=env.get("SKILLLOOP_WEB_LOGIN", "false"),
+        web_origin=env.get("SKILLLOOP_WEB_ORIGIN"),
         auth_enabled=_read_bool(_read_product_env(env, "AUTH_ENABLED"), False),
         auth_username=_read_product_env(env, "AUTH_USERNAME") or None,
         auth_password=_read_product_env(env, "AUTH_PASSWORD") or None,

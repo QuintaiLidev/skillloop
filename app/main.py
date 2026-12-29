@@ -10,6 +10,7 @@ from fastapi.openapi.docs import get_swagger_ui_html
 from starlette.responses import HTMLResponse, JSONResponse, RedirectResponse
 
 from app.api.auth import require_basic_auth
+from app.api.web_login import WebLogin
 from app.api.router import api_router
 from app.core.config import Settings, get_settings
 from app.db.init_db import init_db
@@ -39,6 +40,8 @@ def create_app() -> FastAPI:
         redoc_url=None,
         openapi_url=None,
     )
+    if settings.web_login:
+        application.add_middleware(WebLogin, settings=settings)
     application.include_router(api_router, prefix=settings.api_v1_prefix)
     application.include_router(
         app_page_router,

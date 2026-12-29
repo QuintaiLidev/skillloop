@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from fastapi import APIRouter, status
+from fastapi import APIRouter, Request, status
 from starlette.responses import HTMLResponse
 
 router: APIRouter = APIRouter(tags=["App"])
@@ -1564,5 +1564,8 @@ APP_HTML = """<!doctype html>
     response_class=HTMLResponse,
     status_code=status.HTTP_200_OK,
 )
-def review_app() -> HTMLResponse:
+def review_app(request: Request) -> HTMLResponse:
+    if getattr(request.state, "via_session", False):
+        logout = '<form method="post" action="/logout"><button type="submit">退出登录</button></form>'
+        return HTMLResponse(APP_HTML.replace("</header>", logout + "</header>", 1))
     return HTMLResponse(APP_HTML)
