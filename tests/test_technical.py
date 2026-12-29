@@ -268,6 +268,10 @@ async def test_sdk_mock_transport(arena, monkeypatch, caplog, backend, scenario,
     assert req.extensions["timeout"]["read"] == 7
     body = json.loads(req.content)
     assert body["response_format"]["json_schema"]["strict"] is True
+    if backend == "openrouter":
+        assert body["provider"] == {"require_parameters": True}
+    else:
+        assert "provider" not in body
     assert body["model"] == getattr(settings, backend + "_model")
     system, user = body["messages"]
     assert system["role"] == "system" and "untrusted" in system["content"]
@@ -300,7 +304,7 @@ async def test_duplicate_role(arena):
     (lambda d: json.dumps(d | {"findings": [d["findings"][0] | {"criterion": "sensitive-probe"}, *d["findings"][1:]]}), "criterion_unknown"),
     (lambda d: json.dumps(d | {"findings": [d["findings"][0] | {"quote": "sensitive-probe"}, *d["findings"][1:]]}), "quote_not_verbatim"),
     (lambda d: json.dumps(d | {"findings": [d["findings"][0] | {"status": "clear"}, *d["findings"][1:]]}), "criterion_status"),
-    (lambda d: json.dumps(d | {"findings": [d["findings"][0] | {"reason": None}, *d["findings"][1:]]}), "assessment_schema"),
+    (lambda d: json.dumps(d | {"findings": [d["findings"][0] | {"reason": None}, *d["findings"][1:]]}), "assessment_schema_reason"),
     (lambda d: json.dumps(d).replace('"request_sha256":', '"request_sha256":"sensitive-probe","request_sha256":'), "duplicate_field"),
 ])
 async def test_evidence_diagnostics_keep_public_contract(arena, caplog, mutation, label):

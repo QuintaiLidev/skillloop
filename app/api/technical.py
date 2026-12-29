@@ -59,7 +59,10 @@ def technical_score(
         label = str(exc)
         if label not in {
             "duplicate_field", "payload_type_or_size", "assessment_json",
-            "assessment_schema", "binding_mismatch", "rubric_invalid",
+            "assessment_schema", "assessment_schema_root", "assessment_schema_request_sha256",
+            "assessment_schema_findings", "assessment_schema_criterion", "assessment_schema_status",
+            "assessment_schema_quote", "assessment_schema_reason",
+            "binding_mismatch", "rubric_invalid",
             "criterion_duplicate", "criterion_unknown", "quote_not_verbatim",
             "criterion_status", "criterion_coverage", "provider_envelope_json",
             "provider_envelope", "provider_choices", "provider_finish", "provider_message",

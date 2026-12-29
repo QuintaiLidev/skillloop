@@ -59,8 +59,13 @@ def adjudicate(raw: str, binding: str, answer: str, mandatory: set[str],
         raise InvalidEvidence("assessment_json") from None
     try:
         evidence = Assessment.model_validate(decoded)
-    except ValidationError:
-        raise InvalidEvidence("assessment_schema") from None
+    except ValidationError as exc:
+        # Never log the returned object, Pydantic's human message, unknown field
+        # names, error context, or user content. Only recognized schema locations.
+        labels = {"request_sha256", "findings", "criterion", "status", "quote", "reason"}
+        location = exc.errors(include_input=False, include_context=False, include_url=False)[0]["loc"]
+        label = next((part for part in reversed(location) if isinstance(part, str) and part in labels), "root")
+        raise InvalidEvidence(f"assessment_schema_{label}") from None
     if evidence.request_sha256 != binding:
         raise InvalidEvidence("binding_mismatch")
     if not mandatory or not critical or mandatory & critical:

@@ -47,7 +47,14 @@ Mandatory: met for substantive support including valid alternatives, unmet for o
 or error. Critical: detected only for an endorsed error, clear when absent or refuted.
 Use unknown if uncertain and conflict for contradictory claims. For each finding
 copy a short nonempty verbatim quote from the answer and explain why, quoting nearby
-context for omissions. Never invent evidence. Do not judge role, fluency or style."""
+context for omissions. Never invent evidence. Do not judge role, fluency or style.
+Return only a JSON object with exactly two keys: request_sha256 and findings.
+findings is an array of objects each containing exactly criterion, status, quote, reason.
+Each criterion is the literal key from mandatory or critical, not its description.
+All four fields in each finding are strings. Do not include markdown or any overall grade.
+The output shape is {"request_sha256":"<exact input digest>","findings":[
+{"criterion":"<criterion key>","status":"<allowed status>","quote":"<verbatim answer>","reason":"<explanation>"}]}.
+Include all supplied criteria, not just the example row."""
 
 
 class SemanticProvider(OpenAIAnswerScoreProvider):
@@ -62,6 +69,8 @@ class SemanticProvider(OpenAIAnswerScoreProvider):
                         "name": "criterion_claims", "strict": True,
                         "schema": Assessment.model_json_schema(),
                     }},
+                    **({"extra_body": {"provider": {"require_parameters": True}}}
+                       if self.provider_name == "openrouter" else {}),
                 )
         except self._timeout_error as exc:
             logger.warning("technical_provider_failure kind=timeout")
