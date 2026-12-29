@@ -204,6 +204,7 @@ async def test_invalid_envelope_and_replay(arena):
     *((backend, case, 502) for backend in ("openai", "openrouter")
       for case in ("top", "choice", "message", "duplicate")),
     ("openai", "ok", 200), ("openrouter", "ok", 200),
+    ("openrouter", "model_override", 200),
     ("openai", "timeout", 504), ("openai", "error", 503),
     ("openrouter", "bad_schema", 503), ("openrouter", "auth_error", 503),
     ("openai", "refused", 502), ("openai", "truncated", 502),
@@ -220,6 +221,7 @@ async def test_sdk_mock_transport(arena, monkeypatch, caplog, backend, scenario,
     client, cards = arena
     settings = Settings(ai_score_backend=backend,
                         technical_score_enabled=scenario != "technical_disabled",
+                        technical_score_model="openai/gpt-5.4-mini" if scenario == "model_override" else None,
                         ai_score_provider="rule" if scenario == "disabled" else "ai",
                         openai_api_key="dummy", ai_score_timeout_seconds=7,
                         openrouter_api_key=None if scenario == "missing" else "dummy")
@@ -315,18 +317,19 @@ async def test_sdk_mock_transport(arena, monkeypatch, caplog, backend, scenario,
         assert body["provider"] == {"require_parameters": True}
     else:
         assert "provider" not in body
-    assert body["model"] == getattr(settings, backend + "_model")
+    assert body["model"] == (settings.technical_score_model or getattr(settings, backend + "_model"))
+    assert body["max_completion_tokens"] == 2000
     system, user = body["messages"]
     assert system["role"] == "system" and "untrusted" in system["content"]
     assert answer not in system["content"] and user["role"] == "user"
     data = json.loads(user["content"])
-    assert set(data) == {"request_sha256", "question", "answer", "mandatory", "critical", "quote_candidates"}
+    assert set(data) == {"request_sha256", "question", "answer", "required_behaviors", "forbidden_mistakes", "quote_candidates"}
     candidates = data["quote_candidates"]
     assert candidates and all(c["text"] and c["text"] in answer for c in candidates)
     schema = body["response_format"]["json_schema"]["schema"]
     assert schema["properties"]["request_sha256"]["enum"] == [data["request_sha256"]]
     response_findings = schema["properties"]["findings"]
-    assert set(response_findings["required"]) == set(data["mandatory"]) | set(data["critical"])
+    assert set(response_findings["required"]) == set(data["required_behaviors"]) | set(data["forbidden_mistakes"])
     assert response_findings["additionalProperties"] is False
     assert response_findings["properties"]["replay"]["properties"]["status"]["enum"] == ["met", "unmet", "unknown", "conflict"]
     assert response_findings["properties"]["new_key"]["properties"]["status"]["enum"] == ["clear", "detected", "unknown", "conflict"]
@@ -441,6 +444,10 @@ def test_technical_activation_is_independent_and_opt_in():
     from app.core.config import load_settings
     assert load_settings({"SKILLLOOP_AI_SCORE_PROVIDER": "ai"}).technical_score_enabled is False
     assert load_settings({"SKILLLOOP_TECHNICAL_SCORE_ENABLED": "true"}).technical_score_enabled is True
+    assert load_settings({}).technical_score_model is None
+    cfg = load_settings({"SKILLLOOP_TECHNICAL_SCORE_MODEL": " openai/gpt-5.4-mini "})
+    assert cfg.technical_score_model == "openai/gpt-5.4-mini"
+    assert cfg.openrouter_model == "openai/gpt-4o-mini"
 
 
 def test_duplicate_fixed_criterion_key_rejected():
