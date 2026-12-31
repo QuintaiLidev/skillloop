@@ -7,7 +7,7 @@ from app.services.answer_score_provider import OpenAIAnswerScoreProvider, OpenRo
 from app.services.exceptions import AiScoringUnavailableError
 from .policy import InvalidEvidence, unique
 from .dual_evidence import indexed_contract, quote_candidates as quote_candidates, restore_quotes
-from . import counterproof
+from . import counterproof, direct_assessment
 
 
 logger = logging.getLogger(__name__)
@@ -145,6 +145,15 @@ class SemanticProvider(StructuredProvider):
         return restore_quotes(raw, options, plan)
 
 
+class DirectAssessmentProvider(StructuredProvider):
+    def assess(self, payload: str) -> str:
+        challenge = counterproof.prepare(payload, namespace=direct_assessment.PROTOCOL)
+        raw = self.request(challenge.payload, challenge.schema, direct_assessment.PROMPT,
+                           "criterion_assessment_v1", 2048)
+        return direct_assessment.to_assessment(raw, challenge, provider=self.provider_name,
+                                               model=self._model)
+
+
 class CounterproofProvider(StructuredProvider):
     @property
     def model_name(self) -> str:
@@ -160,7 +169,8 @@ def configured() -> Assessor:
     key = settings.openrouter_api_key if router else settings.openai_api_key
     if not settings.technical_score_enabled or settings.ai_score_provider != "ai" or not key:
         raise AiScoringUnavailableError("Technical assessment disabled")
-    provider = SemanticProvider(
+    assessor_class = DirectAssessmentProvider if settings.technical_direct_assessment else SemanticProvider
+    provider = assessor_class(
         api_key=key,
         model=settings.technical_score_model or (settings.openrouter_model if router else settings.openai_model),
         timeout_seconds=settings.ai_score_timeout_seconds,

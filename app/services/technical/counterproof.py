@@ -100,7 +100,7 @@ class Challenge:
     spans: tuple[str, ...]
 
 
-def prepare(payload: str) -> Challenge:
+def prepare(payload: str, *, namespace: str = PROTOCOL) -> Challenge:
     # Payload is freshly constructed from the immutable request and rubric,
     # never from the first assessment, its reasoning, or its evidence.
     data = json.loads(payload, object_pairs_hook=unique)
@@ -108,7 +108,7 @@ def prepare(payload: str) -> Challenge:
     if not mandatory or not critical or mandatory.keys() & critical.keys():
         raise InvalidEvidence("rubric_invalid")
     binding = data["request_sha256"]
-    verification_binding = digest([PROTOCOL, binding])
+    verification_binding = digest([namespace, binding])
     spans = tuple(quote_candidates(data["answer"]))
     wire = {
         "verification_sha256": verification_binding,

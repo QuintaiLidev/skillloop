@@ -37,6 +37,7 @@ class Settings(BaseModel):
     auto_seed_path: Path = DEFAULT_AUTO_SEED_PATH
     technical_score_enabled: bool = False
     technical_score_model: str | None = None
+    technical_direct_assessment: bool = False
     technical_counterproof_enabled: bool = False
     technical_counterproof_model: str | None = None
     ai_score_provider: str = "rule"
@@ -250,6 +251,7 @@ def load_settings(environ: Mapping[str, str] | None = None) -> Settings:
         ),
         technical_score_enabled=env.get("SKILLLOOP_TECHNICAL_SCORE_ENABLED", "false"),
         technical_score_model=(env.get("SKILLLOOP_TECHNICAL_SCORE_MODEL") or "").strip() or None,
+        technical_direct_assessment=env.get("SKILLLOOP_TECHNICAL_DIRECT_ASSESSMENT", "false"),
         technical_counterproof_enabled=env.get("SKILLLOOP_TECHNICAL_COUNTERPROOF_ENABLED", "false"),
         technical_counterproof_model=(env.get("SKILLLOOP_TECHNICAL_COUNTERPROOF_MODEL") or "").strip() or None,
         ai_score_provider=_read_product_env(env, "AI_SCORE_PROVIDER", "rule"),
