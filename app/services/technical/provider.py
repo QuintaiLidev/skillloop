@@ -150,8 +150,25 @@ class DirectAssessmentProvider(StructuredProvider):
         challenge = counterproof.prepare(payload, namespace=direct_assessment.PROTOCOL)
         raw = self.request(challenge.payload, challenge.schema, direct_assessment.PROMPT,
                            "criterion_assessment_v1", 2048)
-        return direct_assessment.to_assessment(raw, challenge, provider=self.provider_name,
-                                               model=self._model)
+        try:
+            return direct_assessment.to_assessment(raw, challenge, provider=self.provider_name,
+                                                   model=self._model)
+        except InvalidEvidence as exc:
+            if str(exc) == "counterproof_state_evidence":
+                # Log ONLY finite schema-state metadata, no quotes or candidate text.
+                try:
+                    report = counterproof.WireReport.model_validate(json.loads(raw, object_pairs_hook=unique))
+                    for key, row in report.checks.items():
+                        if key not in challenge.mandatory | challenge.critical:
+                            continue
+                        try:
+                            counterproof._validate_indices(row, key in challenge.mandatory, len(challenge.spans))
+                        except InvalidEvidence:
+                            logger.warning("direct_criterion_shape_failure criterion=%s state=%s support=%s risk=%s",
+                                           key, row.state, row.support >= 0, row.risk >= 0)
+                except Exception:
+                    pass
+            raise
 
 
 class CounterproofProvider(StructuredProvider):

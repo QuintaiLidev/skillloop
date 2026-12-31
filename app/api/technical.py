@@ -1,5 +1,7 @@
 import json
 import logging
+import os
+import re
 from collections.abc import Callable
 from typing import Annotated, Literal
 
@@ -60,6 +62,8 @@ class TechnicalOptions(StrictModel):
     service_state: Literal["disabled", "unconfigured", "configured"]
     options: list[TechnicalOption]
     counterproof_required: Literal[True] | None = None
+    assessment_method: Literal["criterion-assessment/1"] | None = None
+    deployment_revision: str | None = None
 
 
 @router.get("/technical/v1/options", response_model=TechnicalOptions, response_model_exclude_none=True)
@@ -82,8 +86,11 @@ def technical_options(
                         mandatory=pack.mandatory, critical=pack.critical)
         for role, question_id, pack in matching_options(card)
     ]
+    revision = os.environ.get("RENDER_GIT_COMMIT", "")
     return TechnicalOptions(card_id=card.id, service_state=service_state, options=options,
-                            counterproof_required=True if settings.technical_counterproof_enabled else None)
+                            counterproof_required=True if settings.technical_counterproof_enabled else None,
+                            assessment_method="criterion-assessment/1" if settings.technical_direct_assessment else None,
+                            deployment_revision=revision if settings.technical_direct_assessment and re.fullmatch(r"[0-9a-f]{40}", revision) else None)
 
 
 @router.post("/technical/v1", response_model=TechnicalResult, response_model_exclude_none=True)

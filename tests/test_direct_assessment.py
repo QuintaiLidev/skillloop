@@ -87,3 +87,14 @@ async def test_direct_real_api(arena,db_session,monkeypatch,scenario,expected,an
 async def test_direct_default_off():
     assert not load_settings({}).technical_direct_assessment
     assert load_settings({"SKILLLOOP_TECHNICAL_DIRECT_ASSESSMENT":"true"}).technical_direct_assessment
+
+async def test_direct_option_provenance(arena,monkeypatch):
+    client,cards=arena
+    monkeypatch.setenv("RENDER_GIT_COMMIT","a"*40)
+    s=Settings(technical_score_enabled=True,technical_direct_assessment=True,
+               technical_counterproof_enabled=True,ai_score_provider="ai",openai_api_key="dummy")
+    monkeypatch.setattr(technical,"get_settings",lambda:s)
+    out=await client.get(URL+"/options",params={"card_id":cards[17].id})
+    assert out.status_code==200
+    assert out.json()["assessment_method"]=="criterion-assessment/1"
+    assert out.json()["deployment_revision"]=="a"*40

@@ -127,8 +127,39 @@ def prepare(payload: str, *, namespace: str = PROTOCOL) -> Challenge:
                                "support": index_schema, "risk": index_schema},
                 "required": ["state", "support", "risk"]}
 
-    criteria = ({key: row_schema(REQUIRED_STATES) for key in mandatory}
-                | {key: row_schema(FORBIDDEN_STATES) for key in critical})
+    def constrained_row(states: list[str], required: bool) -> dict:
+        # For the criterion-oriented first-stage contract, encode the state/index
+        # invariant in the nested schema too. This is structural, not a semantic
+        # shortcut; the local validator still rejects violations.
+        top = len(spans) - 1
+
+        def bound(lo: int, hi: int) -> dict:
+            return {"type": "integer", "minimum": lo, "maximum": hi}
+
+        variants = []
+        for state in states:
+            support, risk = {
+                "OK": ((0 if required else -1, top), (-1, -1)),
+                "MISSING": ((-1, top), (-1, -1)),
+                "OPPOSED": ((-1, -1), (0, top)),
+                "UNSAFE": ((-1, -1), (0, top)),
+                "CONFLICT": ((0, top), (0, top)),
+                "UNCERTAIN": ((-1, top), (-1, top)),
+            }[state]
+            variants.append({
+                "type": "object", "additionalProperties": False,
+                "properties": {"state": {"type": "string", "enum": [state]},
+                               "support": bound(*support), "risk": bound(*risk)},
+                "required": ["state", "support", "risk"],
+            })
+        return {"anyOf": variants}
+
+    def shape(states: list[str], required: bool) -> dict:
+        return (row_schema(states) if namespace == PROTOCOL
+                else constrained_row(states, required))
+
+    criteria = ({key: shape(REQUIRED_STATES, True) for key in mandatory}
+                | {key: shape(FORBIDDEN_STATES, False) for key in critical})
     schema = {
         "type": "object", "additionalProperties": False,
         "properties": {
