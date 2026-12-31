@@ -3,17 +3,20 @@ from __future__ import annotations
 import secrets
 from typing import Annotated
 
-from fastapi import Depends, HTTPException, status
+from fastapi import Depends, HTTPException, Request, status
 from fastapi.security import HTTPBasic, HTTPBasicCredentials
 
-from app.core.config import get_settings
+from app.core.config import Settings, get_settings
 
 security = HTTPBasic(auto_error=False)
 
 
 def require_basic_auth(
+    request: Request,
     credentials: Annotated[HTTPBasicCredentials | None, Depends(security)],
 ) -> None:
+    if getattr(request.state, "web_authenticated", False):
+        return
     settings = get_settings()
     if not settings.auth_enabled:
         return
@@ -21,18 +24,14 @@ def require_basic_auth(
     if credentials is None:
         raise_auth_error()
 
-    expected_username = settings.auth_username or ""
-    expected_password = settings.auth_password or ""
-    username_matches = secrets.compare_digest(
-        credentials.username,
-        expected_username,
-    )
-    password_matches = secrets.compare_digest(
-        credentials.password,
-        expected_password,
-    )
-    if not (username_matches and password_matches):
+    if not matches(settings, credentials.username, credentials.password):
         raise_auth_error()
+
+
+def matches(settings: Settings, username: str, password: str) -> bool:
+    user_ok = secrets.compare_digest(username.encode(), (settings.auth_username or "").encode())
+    pass_ok = secrets.compare_digest(password.encode(), (settings.auth_password or "").encode())
+    return bool(settings.auth_username and settings.auth_password and user_ok and pass_ok)
 
 
 def raise_auth_error() -> None:

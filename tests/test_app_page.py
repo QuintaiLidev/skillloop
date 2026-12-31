@@ -246,3 +246,15 @@ async def test_app_page_does_not_break_docs_and_openapi_auth(
     assert openapi_without_auth.headers["www-authenticate"] == "Basic"
     assert docs_with_auth.status_code == 200
     assert openapi_with_auth.status_code == 200
+
+
+async def test_app_page_technical_and_presentation_are_distinct(db_session: Session) -> None:
+    async for client in make_client():
+        response = await client.get("/app")
+    assert response.status_code == 200
+    assert 'id="technicalResult"' in response.text
+    assert 'id="scoreResult"' in response.text
+    assert "不代表技术正确性" in response.text
+    assert "没有技术评分结论" in response.text
+    assert "模型判断未经独立认证" in response.text
+    assert "/api/v1/answer-arena/technical/v1/options" in response.text

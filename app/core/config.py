@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import re
 from collections.abc import Mapping
 from functools import lru_cache
 from pathlib import Path
@@ -18,7 +19,7 @@ PRODUCT_NAME = "SkillLoop"
 
 
 class Settings(BaseModel):
-    model_config = ConfigDict(frozen=True)
+    model_config = ConfigDict(frozen=True, hide_input_in_errors=True)
 
     app_name: str = PRODUCT_NAME
     api_v1_prefix: str = "/api/v1"
@@ -27,11 +28,19 @@ class Settings(BaseModel):
     testing: bool = False
     host: str = "127.0.0.1"
     port: int = 8000
+    web_login: bool = False
+    web_origin: str | None = None
     auth_enabled: bool = False
     auth_username: str | None = None
     auth_password: str | None = None
     auto_seed_on_startup: bool = True
     auto_seed_path: Path = DEFAULT_AUTO_SEED_PATH
+    technical_score_enabled: bool = False
+    technical_score_model: str | None = None
+    technical_direct_assessment: bool = False
+    technical_ai_independent: bool = False
+    technical_counterproof_enabled: bool = False
+    technical_counterproof_model: str | None = None
     ai_score_provider: str = "rule"
     ai_score_backend: str = "openai"
     openai_api_key: str | None = None
@@ -156,6 +165,12 @@ class Settings(BaseModel):
 
     @model_validator(mode="after")
     def validate_auth_credentials(self) -> Settings:
+        if self.web_login:
+            if not self.auth_enabled or not re.fullmatch(
+                r"https://[a-z0-9]+(?:[.-][a-z0-9]+)*(?::[1-9][0-9]{0,4})?",
+                self.web_origin or "",
+            ):
+                raise ValueError("Web login requires auth and a canonical HTTPS origin.")
         if self.auth_enabled and (
             not self.auth_username or not self.auth_password
         ):
@@ -222,6 +237,8 @@ def load_settings(environ: Mapping[str, str] | None = None) -> Settings:
         testing=testing,
         host=_read_product_env(env, "HOST", "127.0.0.1") or "127.0.0.1",
         port=_read_int(_read_product_env(env, "PORT"), 8000),
+        web_login=env.get("SKILLLOOP_WEB_LOGIN", "false"),
+        web_origin=env.get("SKILLLOOP_WEB_ORIGIN"),
         auth_enabled=_read_bool(_read_product_env(env, "AUTH_ENABLED"), False),
         auth_username=_read_product_env(env, "AUTH_USERNAME") or None,
         auth_password=_read_product_env(env, "AUTH_PASSWORD") or None,
@@ -233,6 +250,12 @@ def load_settings(environ: Mapping[str, str] | None = None) -> Settings:
             _read_product_env(env, "AUTO_SEED_PATH", str(DEFAULT_AUTO_SEED_PATH))
             or str(DEFAULT_AUTO_SEED_PATH)
         ),
+        technical_score_enabled=env.get("SKILLLOOP_TECHNICAL_SCORE_ENABLED", "false"),
+        technical_score_model=(env.get("SKILLLOOP_TECHNICAL_SCORE_MODEL") or "").strip() or None,
+        technical_direct_assessment=env.get("SKILLLOOP_TECHNICAL_DIRECT_ASSESSMENT", "false"),
+        technical_ai_independent=env.get("SKILLLOOP_TECHNICAL_AI_INDEPENDENT", "false"),
+        technical_counterproof_enabled=env.get("SKILLLOOP_TECHNICAL_COUNTERPROOF_ENABLED", "false"),
+        technical_counterproof_model=(env.get("SKILLLOOP_TECHNICAL_COUNTERPROOF_MODEL") or "").strip() or None,
         ai_score_provider=_read_product_env(env, "AI_SCORE_PROVIDER", "rule"),
         ai_score_backend=_read_product_env(env, "AI_SCORE_BACKEND", "openai"),
         openai_api_key=env.get("OPENAI_API_KEY") or None,
