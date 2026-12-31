@@ -7,6 +7,7 @@ import tempfile
 from pathlib import Path
 
 import pytest
+from sqlalchemy.engine import Engine
 from sqlalchemy.orm import Session
 
 _TEST_DB_DIR: Path | None = None
@@ -18,6 +19,10 @@ def pytest_configure(config: pytest.Config) -> None:
     global _TEST_DB_DIR, _TEST_DB_PATH, _PREVIOUS_ENV
 
     _PREVIOUS_ENV = {
+        "SKILLLOOP_TESTING": os.environ.get("SKILLLOOP_TESTING"),
+        "SKILLLOOP_DATABASE_PATH": os.environ.get("SKILLLOOP_DATABASE_PATH"),
+        "SKILLLOOP_DATABASE_URL": os.environ.get("SKILLLOOP_DATABASE_URL"),
+        "SKILLLOOP_AUTO_SEED_ON_STARTUP": os.environ.get("SKILLLOOP_AUTO_SEED_ON_STARTUP"),
         "OFFERFORGE_TESTING": os.environ.get("OFFERFORGE_TESTING"),
         "OFFERFORGE_DATABASE_PATH": os.environ.get("OFFERFORGE_DATABASE_PATH"),
         "OFFERFORGE_DATABASE_URL": os.environ.get("OFFERFORGE_DATABASE_URL"),
@@ -29,11 +34,39 @@ def pytest_configure(config: pytest.Config) -> None:
 
     _TEST_DB_DIR = Path(tempfile.mkdtemp(prefix="offerforge_pytest_"))
     _TEST_DB_PATH = _TEST_DB_DIR / "offerforge_test.db"
+    # Current product settings outrank all legacy aliases. Remove both kinds
+    # of DB overrides before importing the application; tests use only a new
+    # temporary SQLite database and may intentionally DROP ALL its tables.
+    for key in (
+        "SKILLLOOP_TESTING",
+        "SKILLLOOP_DATABASE_PATH",
+        "SKILLLOOP_DATABASE_URL",
+        "SKILLLOOP_AUTO_SEED_ON_STARTUP",
+    ):
+        os.environ.pop(key, None)
     os.environ["OFFERFORGE_TESTING"] = "1"
     os.environ["OFFERFORGE_DATABASE_PATH"] = str(_TEST_DB_PATH)
     os.environ.pop("OFFERFORGE_DATABASE_URL", None)
     os.environ.pop("DATABASE_URL", None)
     os.environ["OFFERFORGE_AUTO_SEED_ON_STARTUP"] = "false"
+
+
+def _assert_disposable_database(engine: Engine) -> None:
+    if (
+        _TEST_DB_PATH is None
+        or engine.dialect.name != "sqlite"
+        or not engine.url.database
+        or Path(engine.url.database).resolve() != _TEST_DB_PATH.resolve()
+    ):
+        raise RuntimeError("Refusing test execution outside the disposable pytest SQLite database")
+
+
+def pytest_sessionstart(session: pytest.Session) -> None:
+    from app.db.session import engine
+
+    # Catch an engine imported before configure() as well as environment drift.
+    # This hook runs before collection and before any schema test can DROP ALL.
+    _assert_disposable_database(engine)
 
 
 def pytest_sessionfinish(
@@ -63,6 +96,7 @@ def db_session() -> Generator[Session, None, None]:
     from app.db.init_db import init_db
     from app.db.session import SessionLocal, engine
 
+    _assert_disposable_database(engine)
     Base.metadata.drop_all(bind=engine)
     init_db()
 
