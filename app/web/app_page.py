@@ -1054,6 +1054,7 @@ APP_HTML = """<!doctype html>
     function validOptions(result, card) {
       return result?.card_id === card.id
         && ["disabled", "unconfigured", "configured"].includes(result.service_state)
+        && (result.counterproof_required === undefined || result.counterproof_required === true)
         && Array.isArray(result.options) && result.options.every(option =>
           typeof option?.role === "string" && typeof option.role_label === "string"
           && typeof option.question_id === "string" && typeof option.revision === "string"
@@ -1082,7 +1083,7 @@ APP_HTML = """<!doctype html>
           return;
         }
         state.technicalServiceState = result.service_state;
-        state.technicalOptions = result.options;
+        state.technicalOptions = result.options.map(option => ({...option, counterproof_required: result.counterproof_required === true}));
         result.options.forEach((option, index) => {
           const item = document.createElement("option");
           item.value = String(index);
@@ -1093,6 +1094,7 @@ APP_HTML = """<!doctype html>
         const message = result.service_state === "disabled" ? "技术评分功能暂未开启。"
           : result.service_state === "unconfigured" ? "技术评分服务尚未配置。"
           : !result.options.length ? "此题暂无对应的技术评估规范；旧评分仍可使用。"
+          : result.counterproof_required ? "已找到适用规范；候选通过将额外进行反证核验。"
           : "已找到适用规范；服务已配置，但不保证模型响应成功。";
         setText(elements.technicalStatus, message);
       } catch (error) {
@@ -1719,6 +1721,46 @@ APP_HTML = """<!doctype html>
       return Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2, "0")).join("");
     }
 
+    const counterproofLabels = {
+      OK: "未发现反证", MISSING: "缺少必备条件", OPPOSED: "与必备条件相反",
+      CONFLICT: "答案存在矛盾", UNCERTAIN: "含义不明确", UNSAFE: "发现关键错误",
+    };
+
+    async function validCounterproof(result, request, expected) {
+      const report = result.counterproof;
+      if (!report || report.protocol !== "counterproof/1"
+          || report.request_sha256 !== result.evidence.request_sha256
+          || typeof report.provider !== "string" || !report.provider
+          || typeof report.model !== "string" || !report.model
+          || !Array.isArray(report.checks) || report.checks.length !== expected.length
+          || !result.evidence.findings.every(row => ["met", "clear"].includes(row.status))) return false;
+      const binding = JSON.stringify(["counterproof/1", report.request_sha256]);
+      const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(binding));
+      const hash = Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2, "0")).join("");
+      if (report.verification_sha256 !== hash) return false;
+      const seen = new Set();
+      let veto = false;
+      for (const row of report.checks) {
+        if (!row || !expected.includes(row.criterion) || seen.has(row.criterion)) return false;
+        const mandatory = Object.hasOwn(request.option.mandatory, row.criterion);
+        const allowed = mandatory ? ["OK", "MISSING", "OPPOSED", "CONFLICT", "UNCERTAIN"]
+          : ["OK", "UNSAFE", "CONFLICT", "UNCERTAIN"];
+        if (!allowed.includes(row.state)) return false;
+        const validQuote = (index, quote) => Number.isInteger(index) && index >= -1 && index < 80
+          && typeof quote === "string" && (index === -1 ? quote === "" : quote.trim() && request.answer.includes(quote));
+        if (!validQuote(row.support_index, row.support_quote) || !validQuote(row.risk_index, row.risk_quote)) return false;
+        const support = row.support_index >= 0, risk = row.risk_index >= 0;
+        if (row.state === "OK" && (risk || (mandatory && !support))) return false;
+        if (row.state === "MISSING" && risk) return false;
+        if (["OPPOSED", "UNSAFE"].includes(row.state) && (!risk || support)) return false;
+        if (row.state === "CONFLICT" && (!risk || !support)) return false;
+        seen.add(row.criterion);
+        if (row.state !== "OK") veto = true;
+      }
+      return report.outcome === (veto ? "veto" : "confirmed")
+        && result.technical === (veto ? "INCONCLUSIVE" : "PASS");
+    }
+
     async function validTechnicalResult(result, request) {
       const option = request.option;
       if (!result || typeof result.technical !== "string" || !Object.hasOwn(verdictLabels, result.technical)
@@ -1747,7 +1789,10 @@ APP_HTML = """<!doctype html>
         seen.add(row.criterion);
       }
       return rows.length === expected.length
-        && result.evidence.request_sha256 === await technicalBinding(request);
+        && result.evidence.request_sha256 === await technicalBinding(request)
+        && (result.counterproof === undefined
+          ? !(option.counterproof_required && result.technical === "PASS")
+          : await validCounterproof(result, request, expected));
     }
 
     function renderTechnicalResult(result, option) {
@@ -1772,6 +1817,35 @@ APP_HTML = """<!doctype html>
         block.append(heading, quote, reason);
         rows.appendChild(block);
       });
+      const verification = document.createElement("div");
+      if (result.counterproof) {
+        const first = document.createElement("h4");
+        first.textContent = "首次评分依据（候选通过）";
+        rows.prepend(first);
+        const second = document.createElement("h4");
+        second.textContent = result.counterproof.outcome === "veto"
+          ? "独立反证核验未确认首次结论，需人工复核"
+          : "独立反证核验未发现反证（不保证正确）";
+        const model = document.createElement("p");
+        model.textContent = `核验模型：${result.counterproof.provider} / ${result.counterproof.model}；独立请求，不保证模型错误相互独立。`;
+        verification.className = "technical-evidence";
+        verification.append(second, model);
+        for (const row of result.counterproof.checks) {
+          const block = document.createElement("section");
+          const heading = document.createElement("strong");
+          const criterion = option.mandatory[row.criterion] || option.critical[row.criterion];
+          heading.textContent = `${criterion} · ${counterproofLabels[row.state]}`;
+          block.appendChild(heading);
+          for (const [label, value] of [["支持或明确否定错误", row.support_quote], ["反证或风险", row.risk_quote]]) {
+            if (value) {
+              const quote = document.createElement("blockquote");
+              quote.textContent = `${label}：${value}`;
+              block.appendChild(quote);
+            }
+          }
+          verification.appendChild(block);
+        }
+      }
       const details = document.createElement("details");
       const detailsTitle = document.createElement("summary");
       detailsTitle.textContent = "评估凭据";
@@ -1779,7 +1853,12 @@ APP_HTML = """<!doctype html>
       hashes.className = "technical-hint";
       hashes.textContent = `规范：${result.rubric_sha256} ｜ 证据：${result.evidence_sha256} ｜ 请求：${result.evidence.request_sha256}`;
       details.append(detailsTitle, hashes);
-      elements.technicalResult.replaceChildren(title, summary, disclaimer, rows, details);
+      if (result.counterproof) {
+        const binding = document.createElement("p");
+        binding.textContent = `反证核验：${result.counterproof.verification_sha256}`;
+        details.appendChild(binding);
+      }
+      elements.technicalResult.replaceChildren(title, summary, disclaimer, rows, verification, details);
       elements.technicalResult.classList.add("visible");
     }
 
@@ -1822,7 +1901,7 @@ APP_HTML = """<!doctype html>
       try {
         const result = await fetchJson("/api/v1/answer-arena/technical/v1", {
           method: "POST",
-          timeoutMs: 45000,
+          timeoutMs: option.counterproof_required ? 90000 : 45000,
           signal: request.controller.signal,
           headers: {"Content-Type": "application/json"},
           body: JSON.stringify({

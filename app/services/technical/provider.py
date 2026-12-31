@@ -7,6 +7,7 @@ from app.services.answer_score_provider import OpenAIAnswerScoreProvider, OpenRo
 from app.services.exceptions import AiScoringUnavailableError
 from .policy import InvalidEvidence, unique
 from .dual_evidence import indexed_contract, quote_candidates as quote_candidates, restore_quotes
+from . import counterproof
 
 
 logger = logging.getLogger(__name__)
@@ -80,18 +81,17 @@ example, for two spans: {"0":"S","1":"N"}. Use compact JSON without optional
 whitespace or indentation to stay within the completion budget.
 Do not return status, scores, reasons, or free-text evidence."""
 
-class SemanticProvider(OpenAIAnswerScoreProvider):
-    def assess(self, payload: str) -> str:
-        wire_payload, schema, options, plan = indexed_contract(payload)
+class StructuredProvider(OpenAIAnswerScoreProvider):
+    def request(self, wire_payload: str, schema: dict, prompt: str, name: str, completion_limit: int) -> str:
         try:
             with self._client.with_options(max_retries=0) as client:
                 response = client.chat.completions.with_raw_response.create(
                     model=self._model,
-                    max_completion_tokens=4096,
-                    messages=[{"role": "system", "content": PROMPT},
+                    max_completion_tokens=completion_limit,
+                    messages=[{"role": "system", "content": prompt},
                               {"role": "user", "content": wire_payload}],
                     response_format={"type": "json_schema", "json_schema": {
-                        "name": "dual_evidence_spans_v2", "strict": True,
+                        "name": name, "strict": True,
                         "schema": schema,
                     }},
                     **({"extra_body": {"provider": {"require_parameters": True}}}
@@ -135,7 +135,23 @@ class SemanticProvider(OpenAIAnswerScoreProvider):
                 or message.get("function_call") is not None
                 or message.get("refusal") is not None or not message.get("content")):
             raise InvalidEvidence("provider_message")
-        return restore_quotes(message["content"], options, plan)
+        return message["content"]
+
+
+class SemanticProvider(StructuredProvider):
+    def assess(self, payload: str) -> str:
+        wire_payload, schema, options, plan = indexed_contract(payload)
+        raw = self.request(wire_payload, schema, PROMPT, "dual_evidence_spans_v2", 4096)
+        return restore_quotes(raw, options, plan)
+
+
+class CounterproofProvider(StructuredProvider):
+    @property
+    def model_name(self) -> str:
+        return self._model
+
+    def verify(self, payload: str, schema: dict) -> str:
+        return self.request(payload, schema, counterproof.PROMPT, "counterproof_review_v1", 2048)
 
 
 def configured() -> Assessor:
@@ -152,3 +168,21 @@ def configured() -> Assessor:
     )
     provider.provider_name = settings.ai_score_backend
     return provider
+
+
+def configured_verifier() -> counterproof.Verifier:
+    settings = get_settings()
+    router = settings.ai_score_backend == "openrouter"
+    key = settings.openrouter_api_key if router else settings.openai_api_key
+    if (not settings.technical_score_enabled or not settings.technical_counterproof_enabled
+            or settings.ai_score_provider != "ai" or not key):
+        raise AiScoringUnavailableError("Technical counterproof unavailable")
+    verifier = CounterproofProvider(
+        api_key=key,
+        model=settings.technical_counterproof_model or settings.technical_score_model
+        or (settings.openrouter_model if router else settings.openai_model),
+        timeout_seconds=settings.ai_score_timeout_seconds,
+        base_url=OpenRouterAnswerScoreProvider.base_url if router else "https://api.openai.com/v1",
+    )
+    verifier.provider_name = settings.ai_score_backend
+    return verifier

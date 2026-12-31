@@ -11,7 +11,8 @@ from app.core.config import get_settings
 from app.services.exceptions import AiScoringUnavailableError
 from app.services.technical.catalog import PROFILES, matching_options, rubric_digest
 from app.services.technical.policy import InvalidEvidence, StrictModel, unique
-from app.services.technical.provider import Assessor, configured
+from app.services.technical.provider import Assessor, configured, configured_verifier
+from app.services.technical.counterproof import Verifier
 from app.services.technical.scoring import TechnicalRequest, TechnicalResult, Unsupported, evaluate
 
 
@@ -40,6 +41,10 @@ def assessor_factory() -> Callable[[], Assessor]:
     return configured
 
 
+def verifier_factory() -> Callable[[], Verifier] | None:
+    return configured_verifier if get_settings().technical_counterproof_enabled else None
+
+
 class TechnicalOption(StrictModel):
     role: str
     role_label: str
@@ -54,9 +59,10 @@ class TechnicalOptions(StrictModel):
     card_id: int
     service_state: Literal["disabled", "unconfigured", "configured"]
     options: list[TechnicalOption]
+    counterproof_required: Literal[True] | None = None
 
 
-@router.get("/technical/v1/options", response_model=TechnicalOptions)
+@router.get("/technical/v1/options", response_model=TechnicalOptions, response_model_exclude_none=True)
 def technical_options(
     card_id: Annotated[int, Query(gt=0, le=2**63 - 1)],
     service: AnswerArenaServiceDep,
@@ -76,20 +82,22 @@ def technical_options(
                         mandatory=pack.mandatory, critical=pack.critical)
         for role, question_id, pack in matching_options(card)
     ]
-    return TechnicalOptions(card_id=card.id, service_state=service_state, options=options)
+    return TechnicalOptions(card_id=card.id, service_state=service_state, options=options,
+                            counterproof_required=True if settings.technical_counterproof_enabled else None)
 
 
-@router.post("/technical/v1", response_model=TechnicalResult)
+@router.post("/technical/v1", response_model=TechnicalResult, response_model_exclude_none=True)
 def technical_score(
     data: TechnicalRequest,
     service: AnswerArenaServiceDep,
     factory: Annotated[Callable[[], Assessor], Depends(assessor_factory)],
+    verification: Annotated[Callable[[], Verifier] | None, Depends(verifier_factory)],
 ) -> TechnicalResult:
     card = service.card_repository.get_by_id(data.card_id)
     if card is None:
         raise HTTPException(404, "Card not found")
     try:
-        return evaluate(data, card, factory)
+        return evaluate(data, card, factory, verification)
     except Unsupported:
         raise HTTPException(422, "No matching technical rubric for this role and card") from None
     except TimeoutError:
@@ -112,6 +120,9 @@ def technical_score(
             "provider_quote_index", "provider_criterion_coverage",
             "provider_component_coverage", "provider_span_duplicate",
             "provider_span_none_overlap", "provider_span_coverage",
+            "counterproof_payload", "counterproof_schema", "counterproof_binding",
+            "counterproof_coverage", "counterproof_state", "counterproof_index",
+            "counterproof_state_evidence",
         }:
             label = "unknown"
         logger.warning("technical_evidence_failure kind=%s", label)

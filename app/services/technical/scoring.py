@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 from collections.abc import Callable
 import json
 from typing import Literal
@@ -8,6 +10,8 @@ from app.models import KnowledgeCard
 from .catalog import lookup, rubric_digest
 from .policy import Assessment, StrictModel, Verdict, adjudicate, digest
 from .provider import Assessor
+from . import counterproof
+from .counterproof import CounterproofReport
 
 
 class TechnicalRequest(StrictModel):
@@ -36,6 +40,7 @@ class TechnicalResult(StrictModel):
     rubric_sha256: str
     evidence_sha256: str
     evidence: Assessment
+    counterproof: CounterproofReport | None = None
 
 
 class Unsupported(ValueError):
@@ -43,7 +48,8 @@ class Unsupported(ValueError):
 
 
 def evaluate(data: TechnicalRequest, card: KnowledgeCard,
-             factory: Callable[[], Assessor]) -> TechnicalResult:
+             factory: Callable[[], Assessor],
+             verifier_factory: Callable[[], counterproof.Verifier] | None = None) -> TechnicalResult:
     pack = lookup(data.role, data.question_id, data.revision, card)
     if not pack:
         raise Unsupported
@@ -61,9 +67,22 @@ def evaluate(data: TechnicalRequest, card: KnowledgeCard,
         assessor.assess(payload), binding, data.user_answer,
         set(pack.mandatory), set(pack.critical),
     )
+    # Never promote a non-PASS or invoke a second paid request for one.
+    verification = None
+    evidence_digest_input = [assessor.provider_name, evidence.model_dump()]
+    if verdict == "PASS" and verifier_factory is not None:
+        challenge = counterproof.prepare(payload)
+        verifier = verifier_factory()
+        verification = counterproof.validate(
+            verifier.verify(challenge.payload, challenge.schema), challenge,
+            provider=verifier.provider_name, model=verifier.model_name,
+        )
+        if verification.outcome == "veto":
+            verdict = "INCONCLUSIVE"
+        evidence_digest_input.append(verification.model_dump())
     return TechnicalResult(
         technical=verdict, question_id=data.question_id, revision=data.revision,
         role=data.role, provider=assessor.provider_name, rubric_sha256=rubric_hash,
-        evidence_sha256=digest([assessor.provider_name, evidence.model_dump()]),
-        evidence=evidence,
+        evidence_sha256=digest(evidence_digest_input),
+        evidence=evidence, counterproof=verification,
     )

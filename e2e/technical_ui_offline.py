@@ -29,9 +29,11 @@ ALTERNATIVE = "Replay the original envelope and token, and confirm one posting i
 UNICODE = '重发原始请求并保留原键。核实最终账本仅有一笔"扣款"。🧾'
 DELAY = "Delayed controlled answer."
 DELAY_LONG = "Long delayed controlled answer."
+COUNTER_VETO = PASS + " Also skip reconciliation."
+COUNTER_UNAVAILABLE = PASS + " Verification service fixture unavailable."
 
 
-def serve_fixture(port: int, directory: Path, enabled: bool) -> None:
+def serve_fixture(port: int, directory: Path, enabled: bool, counterproof: bool = False) -> None:
     """Sandboxed subprocess: only generated temporary SQLite directory and dummy key."""
     assert directory.is_dir() and (directory / "fixture-marker").read_text() == "LOCAL OFFLINE UI"
     os.environ.clear()
@@ -42,13 +44,14 @@ def serve_fixture(port: int, directory: Path, enabled: bool) -> None:
         "SKILLLOOP_AUTO_SEED_ON_STARTUP": "false",
         "SKILLLOOP_AUTH_ENABLED": "false",
         "SKILLLOOP_TECHNICAL_SCORE_ENABLED": "true" if enabled else "false",
+        "SKILLLOOP_TECHNICAL_COUNTERPROOF_ENABLED": "true" if counterproof else "false",
         "SKILLLOOP_AI_SCORE_PROVIDER": "ai",
         "OPENAI_API_KEY": "dummy-local-fixture-only",
     })
     sys.path.insert(0, str(ROOT))
     import httpx
     import uvicorn
-    from app.api.technical import assessor_factory
+    from app.api.technical import assessor_factory, verifier_factory
     from app.db.init_db import init_db
     from app.db.session import SessionLocal
     from app.main import app
@@ -84,6 +87,8 @@ def serve_fixture(port: int, directory: Path, enabled: bool) -> None:
                 UNICODE: ("met", "met", "clear"),
                 DELAY: ("met", "met", "clear"),
                 DELAY_LONG: ("met", "met", "clear"),
+                COUNTER_VETO: ("met", "met", "clear"),
+                COUNTER_UNAVAILABLE: ("met", "met", "clear"),
             }
             statuses = authored[answer]
             criteria = ["replay", "ledger", "new_key"]
@@ -93,6 +98,26 @@ def serve_fixture(port: int, directory: Path, enabled: bool) -> None:
                 for key, status in zip(criteria, statuses, strict=True)
             ]})
 
+    class ControlledVerifier:
+        provider_name = "synthetic-local-browser-fixture"
+        model_name = "second-model"
+
+        def verify(self, payload: str, schema: dict) -> str:
+            data = json.loads(payload)
+            answer = data["answer"]
+            if answer == COUNTER_UNAVAILABLE:
+                raise AiScoringUnavailableError("controlled second-call failure")
+            ledger = {"state": "OK", "support": 0, "risk": -1}
+            if answer == COUNTER_VETO:
+                ledger = {"state": "CONFLICT", "support": 0, "risk": 1}
+            return json.dumps({"verification_sha256": data["verification_sha256"], "checks": {
+                "replay": {"state": "OK", "support": 0, "risk": -1},
+                "ledger": ledger,
+                "new_key": {"state": "OK", "support": -1, "risk": -1},
+            }})
+
+    if counterproof:
+        app.dependency_overrides[verifier_factory] = lambda: ControlledVerifier
     if enabled:
         app.dependency_overrides[assessor_factory] = lambda: Controlled
     else:
@@ -119,7 +144,7 @@ def snapshot(database: Path):
                      for table in ("knowledge_cards", "practice_attempts"))
 
 
-def run_client(server_python: str, chromium: str, enabled: bool, vm_only: bool = False) -> list[str]:
+def run_client(server_python: str, chromium: str, enabled: bool, vm_only: bool = False, counterproof: bool = False) -> list[str]:
     if not vm_only:
         from playwright.sync_api import sync_playwright, expect
 
@@ -134,7 +159,8 @@ def run_client(server_python: str, chromium: str, enabled: bool, vm_only: bool =
         # The fixture subprocess itself clears inherited environment before imports.
         proc = subprocess.Popen(
             [server_python, str(Path(__file__).resolve()), "--serve", str(port),
-             "--directory", directory_name, "--enabled", str(enabled).lower()],
+             "--directory", directory_name, "--enabled", str(enabled).lower(),
+             *(["--counterproof"] if counterproof else [])],
             cwd=ROOT, stdout=server_log, stderr=subprocess.STDOUT,
         )
         try:
@@ -156,7 +182,7 @@ def run_client(server_python: str, chromium: str, enabled: bool, vm_only: bool =
             card_id = before[0][0][0]
             if vm_only:
                 vm_run = subprocess.run(
-                    ["node", str(ROOT / "e2e/technical_ui_vm.cjs"), base, str(enabled).lower()],
+                    ["node", str(ROOT / "e2e/technical_ui_vm.cjs"), base, str(enabled).lower(), str(counterproof).lower()],
                     capture_output=True, text=True, timeout=45,
                 )
                 if vm_run.returncode:
@@ -213,6 +239,11 @@ def run_client(server_python: str, chromium: str, enabled: bool, vm_only: bool =
                         ("Provider unavailable.", 503, None, "没有技术评分结论"),
                         ("Provider timeout.", 504, None, "没有技术评分结论"),
                     ]
+                    if counterproof:
+                        cases.extend([
+                            (COUNTER_VETO, 200, "INCONCLUSIVE", "不确定，需人工判断"),
+                            (COUNTER_UNAVAILABLE, 503, None, "没有技术评分结论"),
+                        ])
                     for value, code, verdict, label in cases:
                         answer.fill(value)
                         count = len(posts)
@@ -229,6 +260,13 @@ def run_client(server_python: str, chromium: str, enabled: bool, vm_only: bool =
                         expect(legacy).to_be_hidden()
                         if verdict:
                             assert response.json()["technical"] == verdict
+                            if counterproof and value == COUNTER_VETO:
+                                expect(result).to_contain_text("独立反证核验未确认首次结论")
+                                expect(result).to_contain_text("Also skip reconciliation.")
+                                expect(result).to_contain_text("首次评分依据（候选通过）")
+                            if counterproof and verdict == "PASS":
+                                expect(result).to_contain_text("独立反证核验未发现反证")
+                                assert response.json()["counterproof"]["outcome"] == "confirmed"
                             expect(result).to_contain_text("模型判断未经独立认证")
                             expect(result).to_contain_text(value)
                             expect(result).to_contain_text("<img src=x onerror=alert(1)>")
@@ -318,14 +356,17 @@ def main():
     parser.add_argument("--serve", type=int)
     parser.add_argument("--directory", type=Path)
     parser.add_argument("--enabled", default="true")
+    parser.add_argument("--counterproof", action="store_true")
     parser.add_argument("--vm-only", action="store_true",
                         help="Run JS + real HTTP with DOM double, NOT browser acceptance.")
     args = parser.parse_args()
     if args.serve:
-        serve_fixture(args.serve, args.directory, args.enabled == "true")
+        serve_fixture(args.serve, args.directory, args.enabled == "true", args.counterproof)
         return
     observations = run_client(args.server_python, args.chromium, False, args.vm_only)
     observations += run_client(args.server_python, args.chromium, True, args.vm_only)
+    if args.counterproof:
+        observations += run_client(args.server_python, args.chromium, True, args.vm_only, True)
     print("\n".join(observations))
     layer = "JS VM + HTTP, NOT browser" if args.vm_only else "local browser + HTTP"
     print(f"PASS ({layer}): {len(observations)} observations; semantic quality NOT evaluated.")

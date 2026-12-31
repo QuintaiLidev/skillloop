@@ -7,6 +7,7 @@ const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const base = process.argv[2];
 const enabled = process.argv[3] === 'true';
+const counterproof = process.argv[4] === 'true';
 assert.match(base, /^http:\/\/127\.0\.0\.1:\d+$/);
 class Classes {
   constructor() { this.values = new Set(); }
@@ -35,6 +36,7 @@ class Element {
   get childElementCount() { return this.children.length; }
   appendChild(child) { this.children.push(child); return child; }
   append(...children) { children.forEach(child => this.appendChild(child)); }
+  prepend(...children) { this.children.unshift(...children); }
   replaceChildren(...children) { this._text = ''; this.children = children; }
   setAttribute(key, value) { this.attributes[key] = value; }
   addEventListener(name, listener) { (this.listeners[name] ||= []).push(listener); }
@@ -126,12 +128,24 @@ async function main() {
     ['Provider unavailable.', '没有技术评分结论'],
     ['Provider timeout.', '没有技术评分结论'],
   ];
+  if (counterproof) {
+    cases.push([PASS + ' Also skip reconciliation.', '不确定，需人工判断']);
+    cases.push([PASS + ' Verification service fixture unavailable.', '没有技术评分结论']);
+  }
   for (const [value, expected] of cases) {
     text(value);
     const count = posts.length;
     await run('scoreTechnicalAnswer()');
     check(visible(result) && result.textContent.includes(expected) && !visible(legacy),
           'Actual backend HTTP -> distinct VM result: ' + expected);
+    if (counterproof && value === PASS) {
+      check(result.textContent.includes('独立反证核验未发现反证'), 'Confirmed PASS shows second review.');
+    }
+    if (counterproof && value === PASS + ' Also skip reconciliation.') {
+      check(result.textContent.includes('独立反证核验未确认首次结论') &&
+        result.textContent.includes('首次评分依据（候选通过）') &&
+        result.textContent.includes('Also skip reconciliation.'), 'Veto displays exact opposing evidence and distinguishes first opinion.');
+    }
     const post = posts.at(-1);
     assert(posts.length === count + 1 && post.path === endpoint);
     assert.deepEqual(post.data, {
@@ -147,6 +161,18 @@ async function main() {
   const valid = run('validTechnicalResult');
   const bound = {option: run('selectedTechnicalOption()'), card: run('state.currentCard'), answer: PASS};
   assert(await valid(original, bound));
+  if (counterproof) {
+    const missing = structuredClone(original);
+    delete missing.counterproof;
+    const tampered = structuredClone(original);
+    tampered.counterproof.checks[0].risk_index = 0;
+    tampered.counterproof.checks[0].risk_quote = PASS;
+    const staleProof = structuredClone(original);
+    staleProof.counterproof.verification_sha256 = 'a'.repeat(64);
+    assert.deepEqual([await valid(missing, bound), await valid(tampered, bound),
+      await valid(staleProof, bound)], [false, false, false]);
+    console.log('Enabled-gate PASS missing its report, invalid quote/polarity, and stale verification binding all rejected.');
+  }
   const inconsistent = structuredClone(original);
   inconsistent.evidence.findings.find(row => row.criterion === 'ledger').status = 'conflict';
   const unsafe = [
