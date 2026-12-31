@@ -69,7 +69,7 @@ def main():
                 require(body["evidence_sha256"]==digest(evidence),"evidence digest")
                 require(all(x["reason"].startswith("criterion-assessment/1:") for x in body["evidence"]["findings"]),"direct route")
             require(state()==before,"state changed")
-        print("STAGING_SMOKE_FINAL "+json.dumps(dict(commit=commit,passed=True,requests=2,db_unchanged=True)),flush=True)
+        print("STAGING_SMOKE_FINAL "+json.dumps(dict(commit=commit,passed=True,requests=2,db_unchanged=True,legacy_provider=os.environ.get("SKILLLOOP_AI_SCORE_PROVIDER"),independent_technical=os.environ.get("SKILLLOOP_TECHNICAL_AI_INDEPENDENT"))),flush=True)
         return 0
     except Exception as exc:
         print("STAGING_SMOKE_ABORT "+type(exc).__name__,flush=True)

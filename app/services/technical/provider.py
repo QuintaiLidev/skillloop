@@ -184,7 +184,7 @@ def configured() -> Assessor:
     settings = get_settings()
     router = settings.ai_score_backend == "openrouter"
     key = settings.openrouter_api_key if router else settings.openai_api_key
-    if not settings.technical_score_enabled or settings.ai_score_provider != "ai" or not key:
+    if not settings.technical_score_enabled or not (settings.ai_score_provider == "ai" or settings.technical_ai_independent) or not key:
         raise AiScoringUnavailableError("Technical assessment disabled")
     assessor_class = DirectAssessmentProvider if settings.technical_direct_assessment else SemanticProvider
     provider = assessor_class(
@@ -202,7 +202,7 @@ def configured_verifier() -> counterproof.Verifier:
     router = settings.ai_score_backend == "openrouter"
     key = settings.openrouter_api_key if router else settings.openai_api_key
     if (not settings.technical_score_enabled or not settings.technical_counterproof_enabled
-            or settings.ai_score_provider != "ai" or not key):
+            or not (settings.ai_score_provider == "ai" or settings.technical_ai_independent) or not key):
         raise AiScoringUnavailableError("Technical counterproof unavailable")
     verifier = CounterproofProvider(
         api_key=key,

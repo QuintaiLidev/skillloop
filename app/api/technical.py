@@ -78,7 +78,7 @@ def technical_options(
     key = (settings.openrouter_api_key if settings.ai_score_backend == "openrouter"
            else settings.openai_api_key)
     service_state = ("disabled" if not settings.technical_score_enabled else
-                     "unconfigured" if settings.ai_score_provider != "ai" or not key else
+                     "unconfigured" if not (settings.ai_score_provider == "ai" or settings.technical_ai_independent) or not key else
                      "configured")
     options = [
         TechnicalOption(role=role, role_label=PROFILES[role].label, question_id=question_id,

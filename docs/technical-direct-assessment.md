@@ -21,3 +21,9 @@ remains blinded to the first result, only prospective PASS adds the second
 request. It can veto but cannot make a failed assessment PASS. A real held-out
 validation must measure both false PASS and false holds. No guarantee about
 semantic accuracy or a production release is implied by mock tests.
+
+For a production installation that uses rule-based presentation coaching, enable
+SKILLLOOP_TECHNICAL_AI_INDEPENDENT=true together with the separate technical
+feature flags and a configured provider key. Do not set the legacy global
+AI_SCORE_PROVIDER to ai merely to enable technical assessment. It remains
+rule-based, so prior presentation behavior and costs are preserved.
