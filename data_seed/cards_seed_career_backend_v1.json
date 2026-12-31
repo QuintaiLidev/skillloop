@@ -1,0 +1,122 @@
+[
+  {
+    "title": "A committed write with a missing event",
+    "category": "project_explanation",
+    "difficulty": "hard",
+    "question_type": "subjective",
+    "core_knowledge": "Atomic state and intent, transactional outbox, idempotent delivery",
+    "question": "A service writes a new order to a relational database and publishes OrderCreated to a separate broker. A crash after database commit but before publish loses the event. A crash after broker acknowledgement can cause publication retries. How would you reliably deliver events without sending events for rolled-back orders or applying downstream effects twice?",
+    "reference_answer": "Record the order and a uniquely identified outbox event in the same DB transaction, so neither survives a rollback alone. A relay publishes committed outbox items and marks them sent only after durable broker acknowledgement; retries can still duplicate delivery. Make consumers deduplicate using the stable event ID atomically with the downstream effect, or use a truly idempotent effect. Transaction-log CDC of committed changes is a valid alternative to the outbox when it provides equivalent durable intent and replay semantics.\n\nFollow-up — What if the relay crashes after acknowledgement but before marking sent?\nRepublish safely; consumer deduplication handles the duplicate.\n\nWatch out — Broker acknowledgement alone doesn't make separate database and broker writes atomic.",
+    "scoring_rules": {},
+    "tags": [
+      "career",
+      "layer-backend",
+      "pack-v1",
+      "rubric:transactional-event@1",
+      "reliability",
+      "events",
+      "safe-delivery"
+    ],
+    "source_reference": "career-backend-v1"
+  },
+  {
+    "title": "A field rename during rolling deployment",
+    "category": "project_explanation",
+    "difficulty": "hard",
+    "question_type": "subjective",
+    "core_knowledge": "Backward compatibility, expand-contract migration, safe rollback",
+    "question": "Old service instances read and write the display_name column while a new version wants to use name. During rolling deployment both versions may run, and rollback to the old version must remain possible until the migration is accepted. How would you migrate without losing updates?",
+    "reference_answer": "Expand first: add name without removing display_name. Keep old and new reads/writes compatible via an authoritative field with coordinated synchronization (such as a database trigger or compatibility layer), backfill safely, and reconcile changed values under mixed-version traffic. Switch reads/writes in stages when compatible and verified. Keep display_name working throughout the rollback window. Contract only after all old writers/readers are gone and rollback to the old schema is no longer required.\n\nFollow-up — Is a one-time backfill enough?\nNo: old instances can still change display_name during the mixed-version interval.\n\nWatch out — Deleting the old column with old nodes running breaks both availability and rollback.",
+    "scoring_rules": {},
+    "tags": [
+      "career",
+      "layer-backend",
+      "pack-v1",
+      "rubric:expand-contract-migration@1",
+      "migrations",
+      "compatibility",
+      "safe-delivery"
+    ],
+    "source_reference": "career-backend-v1"
+  },
+  {
+    "title": "An invoice identifier belonging to another tenant",
+    "category": "real_business_case",
+    "difficulty": "medium",
+    "question_type": "subjective",
+    "core_knowledge": "Object-level access control, trusted identity, negative isolation",
+    "question": "A multi-tenant service exposes GET /invoices/{invoice_id}. The caller is authenticated, but can modify invoice_id or supply a different tenant_id in the request. What must the server enforce and how would you demonstrate tenant isolation?",
+    "reference_answer": "Determine the caller's permitted tenant scope from authenticated identity and trusted authorization state. Enforce access to the invoice itself on the server, such as querying by authorized tenant and invoice ID or checking the resource ownership/policy before exposing any data. A tenant supplied by the client is only a request, not proof of access. Test authorized retrieval, another tenant's existing invoice ID, and a forged tenant parameter; unauthorized attempts must not return invoice data.\n\nFollow-up — Does a UUID fix the problem?\nNo. Guess resistance does not replace object authorization.\n\nWatch out — Authentication alone only answers who the caller is.",
+    "scoring_rules": {},
+    "tags": [
+      "career",
+      "layer-backend",
+      "pack-v1",
+      "rubric:tenant-object-authorization@1",
+      "authorization",
+      "security",
+      "safe-delivery"
+    ],
+    "source_reference": "career-backend-v1"
+  },
+  {
+    "title": "A growing queue with slower consumers",
+    "category": "project_explanation",
+    "difficulty": "medium",
+    "question_type": "subjective",
+    "core_knowledge": "Backpressure, bounded resources, reliable admission",
+    "question": "A service accepts background jobs at 500 per second but processes only 300 per second for sustained periods. The queue is growing, memory is limited, and jobs acknowledged as accepted must not be silently lost. What policy would you implement?",
+    "reference_answer": "At sustained load the backlog grows by about 200 jobs each second. Cap in-flight work and queue capacity with a durable admission policy: throttle producers or reject unaccepted work explicitly with a retry signal; acknowledge only durably admitted work. Drain accepted work reliably and make retries controlled. Track backlog, age and rates; adjust concurrency/capacity only within measured downstream limits.\n\nFollow-up — Would a larger queue fix the sustained rate gap?\nIt buys time but cannot fix indefinite overload.\n\nWatch out — An API acknowledgement creates an obligation; do not acknowledge and then drop the job to save memory.",
+    "scoring_rules": {},
+    "tags": [
+      "career",
+      "layer-backend",
+      "pack-v1",
+      "rubric:bounded-backlog@1",
+      "reliability",
+      "capacity",
+      "backpressure"
+    ],
+    "source_reference": "career-backend-v1"
+  },
+  {
+    "title": "An invalidated cache repopulated by a stale read",
+    "category": "project_explanation",
+    "difficulty": "hard",
+    "question_type": "subjective",
+    "core_knowledge": "Cache consistency, version fencing, race ordering",
+    "question": "A request reads profile version 7 from the database. Before it fills the cache, another request commits version 8 and invalidates that cache key. The first request then writes its version-7 result into the empty cache. How would you prevent version 7 from remaining the current cached value?",
+    "reference_answer": "Fence cache fills using a version or generation that survives invalidation. The writer records the newer generation/tombstone with the version-8 update, and readers conditionally populate only when their fetched version is current under an atomic check. An old in-flight fill cannot overwrite a newer version or an invalidation fence. Where such coordination cannot be guaranteed, disable caching (including fills), discard the stale key and use authoritative reads for this consistency-sensitive path. Test this exact interleaving.\n\nFollow-up — Why isn't delete-on-write enough?\nDeletion leaves an empty key, which an older in-flight read can repopulate.\n\nWatch out — A finite TTL limits duration but does not prevent stale refill.",
+    "scoring_rules": {},
+    "tags": [
+      "career",
+      "layer-backend",
+      "pack-v1",
+      "rubric:stale-cache-refill@1",
+      "reliability",
+      "caching",
+      "consistency"
+    ],
+    "source_reference": "career-backend-v1"
+  },
+  {
+    "title": "Paging a changing collection without gaps",
+    "category": "project_explanation",
+    "difficulty": "hard",
+    "question_type": "subjective",
+    "core_knowledge": "Consistent snapshot, unique ordering, stable continuation",
+    "question": "An API exports all invoices over several pages. New invoices may be inserted and existing invoices updated or removed while export is running. For this export the requirement is every invoice exactly once as it existed at the start; many have identical created_at values. What design would satisfy that requirement?",
+    "reference_answer": "Define a point-in-time snapshot: use a supported consistent snapshot retained for the export, a versioned historical view, or materialize a fixed set including the required record values. Page that fixed dataset with a stable unique ordering, for example (created_at, invoice_id) plus a continuation cursor using both values. Offset pagination is also acceptable on a truly fixed uniquely ordered materialized snapshot. Test identical timestamps and concurrent inserts/updates/deletes against the starting record set.\n\nFollow-up — Does a created_at cutoff alone preserve deleted rows and earlier field values?\nNot generally. It needs snapshot/history semantics to preserve membership and values.\n\nWatch out — A live cursor is not automatically a point-in-time snapshot.",
+    "scoring_rules": {},
+    "tags": [
+      "career",
+      "layer-backend",
+      "pack-v1",
+      "rubric:snapshot-pagination@1",
+      "data",
+      "consistency",
+      "reliability"
+    ],
+    "source_reference": "career-backend-v1"
+  }
+]

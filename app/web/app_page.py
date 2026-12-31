@@ -245,6 +245,24 @@ APP_HTML = """<!doctype html>
       color: #2451a6;
     }
 
+    .technical-panel {
+      margin-top: 18px;
+      padding-top: 14px;
+      border-top: 1px solid var(--border);
+    }
+
+    .technical-panel h3, .presentation-heading { margin: 12px 0 6px; }
+    .technical-panel select {
+      width: 100%;
+      min-height: 44px;
+      font: inherit;
+      margin-top: 6px;
+    }
+    .technical-hint { font-size: .9rem; overflow-wrap: anywhere; }
+    .technical-evidence { overflow-wrap: anywhere; }
+    .technical-evidence blockquote { white-space: pre-wrap; margin: 8px 0; }
+    #cancelScoreButton { margin-top: 10px; }
+
     .score-result {
       display: none;
       margin-top: 12px;
@@ -618,10 +636,21 @@ APP_HTML = """<!doctype html>
             autocomplete="off"
             placeholder="先写下或粘贴你的回答，再点击答题评分"
           ></textarea>
+          <section class="technical-panel" aria-labelledby="technicalHeading">
+            <h3 id="technicalHeading">技术评分</h3>
+            <p class="technical-hint">仅评估技术内容。模型判断可能有误，不改变复习状态或掌握度。取消等待不保证停止服务器处理。</p>
+            <p id="technicalStatus" class="technical-hint" role="status">正在检查题目是否支持技术评分...</p>
+            <label for="technicalRole">适用职业／题目规范</label>
+            <select id="technicalRole" disabled><option value="">请选择</option></select>
+            <button id="technicalScoreButton" class="answer-score-button" type="button" disabled>技术评分</button>
+            <div id="technicalResult" class="score-result" aria-live="polite"></div>
+          </section>
+          <h3 class="presentation-heading">表达／面试呈现评分（旧评分，不代表技术正确性）</h3>
           <button id="scoreAnswerButton" class="answer-score-button" type="button">答题评分</button>
           <button id="aiScoreAnswerButton" class="answer-score-button" type="button">AI快评</button>
           <button id="deepScoreAnswerButton" class="answer-score-button" type="button">深度教练</button>
           <div id="scoreResult" class="score-result" aria-live="polite"></div>
+          <button id="cancelScoreButton" class="answer-score-button hidden" type="button">取消等待评分</button>
         </div>
 
         <div class="section">
@@ -662,6 +691,14 @@ APP_HTML = """<!doctype html>
       cardStartedAt: null,
       submitting: false,
       scoring: false,
+      editing: false,
+      controlsDisabled: true,
+      activeRating: null,
+      pendingScore: null,
+      optionsRequest: null,
+      cardRequest: null,
+      technicalOptions: [],
+      technicalServiceState: null,
       activeTab: "today",
     };
 
@@ -689,6 +726,11 @@ APP_HTML = """<!doctype html>
       aiScoreAnswerButton: document.querySelector("#aiScoreAnswerButton"),
       deepScoreAnswerButton: document.querySelector("#deepScoreAnswerButton"),
       scoreResult: document.querySelector("#scoreResult"),
+      technicalStatus: document.querySelector("#technicalStatus"),
+      technicalRole: document.querySelector("#technicalRole"),
+      technicalScoreButton: document.querySelector("#technicalScoreButton"),
+      technicalResult: document.querySelector("#technicalResult"),
+      cancelScoreButton: document.querySelector("#cancelScoreButton"),
       ratingButtons: Array.from(document.querySelectorAll("[data-rating]")),
       doneTodayPanel: document.querySelector("#doneTodayPanel"),
       doneLoadingText: document.querySelector("#doneLoadingText"),
@@ -827,27 +869,104 @@ APP_HTML = """<!doctype html>
       elements.loadingText.textContent = isLoading ? "加载中..." : "";
     }
 
-    function setButtonsDisabled(disabled, activeRating = null) {
+    function selectedTechnicalOption() {
+      const value = elements.technicalRole.value;
+      return value === "" ? null : state.technicalOptions[Number(value)] || null;
+    }
+
+    function syncControls() {
+      const disabled = state.controlsDisabled || state.submitting || state.editing || !state.currentCard;
+      const scoreDisabled = disabled || state.scoring;
       elements.showAnswerButton.disabled = disabled;
-      elements.scoreAnswerButton.disabled = disabled || state.scoring;
-      elements.aiScoreAnswerButton.disabled = disabled || state.scoring;
-      elements.deepScoreAnswerButton.disabled = disabled || state.scoring;
+      elements.editCurrentCardButton.disabled = scoreDisabled;
+      elements.scoreAnswerButton.disabled = scoreDisabled;
+      elements.aiScoreAnswerButton.disabled = scoreDisabled;
+      elements.deepScoreAnswerButton.disabled = scoreDisabled;
+      elements.technicalRole.disabled = disabled || state.technicalServiceState !== "configured"
+        || !state.technicalOptions.length;
+      elements.technicalScoreButton.disabled = scoreDisabled
+        || state.technicalServiceState !== "configured" || !selectedTechnicalOption();
+      elements.cancelScoreButton.classList.toggle("hidden", !state.scoring);
+      elements.cancelScoreButton.disabled = !state.scoring;
       elements.ratingButtons.forEach((button) => {
         if (!button.dataset.originalText) {
           button.dataset.originalText = button.textContent;
         }
-        button.disabled = disabled;
+        button.disabled = scoreDisabled;
         button.textContent =
-          disabled && activeRating === button.dataset.rating
+          state.submitting && state.activeRating === button.dataset.rating
             ? "提交中..."
             : button.dataset.originalText;
       });
+      elements.scoreAnswerButton.textContent = "规则评分";
+      elements.aiScoreAnswerButton.textContent = "AI快评";
+      elements.deepScoreAnswerButton.textContent = "深度教练";
+      elements.technicalScoreButton.textContent = "技术评分";
+      const pending = state.pendingScore;
+      if (pending?.kind === "technical") {
+        elements.technicalScoreButton.textContent = "技术评估中...";
+      } else if (pending) {
+        const button = pending.mode === "ai_deep" ? elements.deepScoreAnswerButton
+          : pending.mode === "ai_quick" ? elements.aiScoreAnswerButton : elements.scoreAnswerButton;
+        button.textContent = getScoreLoadingText(pending.mode);
+      }
+    }
+
+    function setButtonsDisabled(disabled, activeRating = null) {
+      state.controlsDisabled = disabled;
+      state.activeRating = activeRating;
+      syncControls();
+    }
+
+    function clearScorePane(pane) {
+      pane.replaceChildren();
+      pane.classList.remove("visible");
+    }
+
+    function invalidateScores(kind = null) {
+      const pending = state.pendingScore;
+      if (pending && (!kind || pending.kind === kind)) {
+        state.pendingScore = null;
+        state.scoring = false;
+        pending.controller.abort();
+      }
+      if (!kind || kind === "legacy") {
+        clearScorePane(elements.scoreResult);
+      }
+      if (!kind || kind === "technical") {
+        clearScorePane(elements.technicalResult);
+      }
+      syncControls();
+    }
+
+    function beginScore(kind, answer, mode = null, option = null) {
+      const request = {kind, answer, mode, option, card: state.currentCard,
+        controller: new AbortController()};
+      state.pendingScore = request;
+      state.scoring = true;
+      syncControls();
+      return request;
+    }
+
+    function isCurrentScore(request) {
+      return state.pendingScore === request && state.currentCard === request.card
+        && state.activeTab === "today" && elements.answerInput.value.trim() === request.answer
+        && (request.kind !== "technical" || request.option === selectedTechnicalOption());
+    }
+
+    function finishScore(request) {
+      if (state.pendingScore === request) {
+        state.pendingScore = null;
+        state.scoring = false;
+        syncControls();
+      }
     }
 
     function setActiveTab(tabName) {
       state.activeTab = tabName;
       if (tabName !== "today") {
         clearSuccess();
+        if (state.pendingScore) invalidateScores(state.pendingScore.kind);
       }
       elements.todayReviewPanel.classList.toggle("hidden", tabName !== "today");
       elements.doneTodayPanel.classList.toggle("hidden", tabName !== "done");
@@ -859,51 +978,146 @@ APP_HTML = """<!doctype html>
       });
     }
 
+    class HttpError extends Error {
+      constructor(status, message) {
+        super(message);
+        this.status = status;
+      }
+    }
+
     async function fetchJson(url, options = {}) {
-      const {timeoutMs = 15000, ...fetchOptions} = options;
+      const {timeoutMs = 15000, signal, ...fetchOptions} = options;
       const headers = {
         Accept: "application/json",
         ...(fetchOptions.headers || {}),
       };
       const method = fetchOptions.method || "GET";
       const controller = new AbortController();
-      const timeoutId = window.setTimeout(() => controller.abort(), timeoutMs);
-      let response;
+      let timedOut = false;
+      const abort = () => controller.abort();
+      if (signal?.aborted) abort();
+      signal?.addEventListener("abort", abort, {once: true});
+      const timeoutId = window.setTimeout(() => {
+        timedOut = true;
+        controller.abort();
+      }, timeoutMs);
       try {
-        response = await fetch(url, {
+        const response = await fetch(url, {
           ...fetchOptions,
           headers,
           credentials: "same-origin",
           signal: controller.signal,
         });
+        if (!response.ok) {
+          let message = `${response.status} ${response.statusText}`;
+          try {
+            const data = await response.json();
+            if (data.detail) {
+              message = Array.isArray(data.detail)
+                ? data.detail.map((item) => item.msg || String(item)).join("; ")
+                : String(data.detail);
+            }
+          } catch (error) {
+            if (controller.signal.aborted) throw error;
+            // Keep the HTTP status message when the response body is not JSON.
+          }
+          throw new HttpError(response.status, message);
+        }
+        return await response.json();
       } catch (error) {
-        if (error instanceof DOMException && error.name === "AbortError") {
+        if (signal?.aborted) throw new DOMException("Request cancelled", "AbortError");
+        if (timedOut) {
           throw new Error(`${method} ${url} request timed out after ${timeoutMs / 1000}s`);
         }
+        if (error instanceof HttpError) throw error;
         const detail = error instanceof Error ? error.message : String(error);
         throw new Error(`${method} ${url} request failed: ${detail}`);
       } finally {
         window.clearTimeout(timeoutId);
+        signal?.removeEventListener("abort", abort);
       }
-      if (!response.ok) {
-        let message = `${response.status} ${response.statusText}`;
-        try {
-          const data = await response.json();
-          if (data.detail) {
-            message = Array.isArray(data.detail)
-              ? data.detail.map((item) => item.msg || String(item)).join("; ")
-              : String(data.detail);
-          }
-        } catch (error) {
-          // Keep the HTTP status message when the response body is not JSON.
+    }
+
+    function resetTechnicalOptions() {
+      state.optionsRequest?.controller.abort();
+      state.optionsRequest = null;
+      state.technicalOptions = [];
+      state.technicalServiceState = null;
+      const placeholder = document.createElement("option");
+      placeholder.value = "";
+      placeholder.textContent = "请选择";
+      elements.technicalRole.replaceChildren(placeholder);
+      setText(elements.technicalStatus, "正在检查题目是否支持技术评分...");
+      syncControls();
+    }
+
+    function validOptions(result, card) {
+      return result?.card_id === card.id
+        && ["disabled", "unconfigured", "configured"].includes(result.service_state)
+        && Array.isArray(result.options) && result.options.every(option =>
+          typeof option?.role === "string" && typeof option.role_label === "string"
+          && typeof option.question_id === "string" && typeof option.revision === "string"
+          && /^[a-f0-9]{64}$/.test(option.rubric_sha256)
+          && [option.mandatory, option.critical].every(criteria =>
+            criteria && typeof criteria === "object" && !Array.isArray(criteria)
+            && Object.keys(criteria).length > 0
+            && Object.values(criteria).every(value => typeof value === "string")));
+    }
+
+    async function loadTechnicalOptions(card) {
+      resetTechnicalOptions();
+      const request = {card, controller: new AbortController()};
+      state.optionsRequest = request;
+      const current = () => state.optionsRequest === request && state.currentCard === card;
+      try {
+        const result = await fetchJson(
+          `/api/v1/answer-arena/technical/v1/options?card_id=${card.id}`,
+          {signal: request.controller.signal, cache: "no-store"}
+        );
+        if (!current()) return;
+        if (!validOptions(result, card)) throw new Error("Invalid technical options");
+        // Do not send a paid request if this client cannot check its answer binding.
+        if (result.service_state === "configured" && result.options.length && !globalThis.crypto?.subtle) {
+          setText(elements.technicalStatus, "当前浏览器无法核验技术评分，请使用 HTTPS 或本机地址。旧评分仍可使用。");
+          return;
         }
-        throw new Error(message);
+        state.technicalServiceState = result.service_state;
+        state.technicalOptions = result.options;
+        result.options.forEach((option, index) => {
+          const item = document.createElement("option");
+          item.value = String(index);
+          item.textContent = `${option.role_label} · ${option.question_id} · v${option.revision}`;
+          elements.technicalRole.appendChild(item);
+        });
+        if (result.options.length === 1) elements.technicalRole.value = "0";
+        const message = result.service_state === "disabled" ? "技术评分功能暂未开启。"
+          : result.service_state === "unconfigured" ? "技术评分服务尚未配置。"
+          : !result.options.length ? "此题暂无对应的技术评估规范；旧评分仍可使用。"
+          : "已找到适用规范；服务已配置，但不保证模型响应成功。";
+        setText(elements.technicalStatus, message);
+      } catch (error) {
+        if (!current()) return;
+        setText(elements.technicalStatus, error.status === 401 || error.status === 403
+          ? "访问受限，请重新登录或检查权限。"
+          : "无法核实技术评分是否适用，请刷新后重试。");
+      } finally {
+        if (current()) {
+          state.optionsRequest = null;
+          syncControls();
+        }
       }
-      return response.json();
     }
 
     async function loadToday() {
+      state.cardRequest?.controller.abort();
+      const request = {controller: new AbortController()};
+      state.cardRequest = request;
+      const current = () => state.cardRequest === request;
       clearError();
+      state.currentCard = null;
+      state.cardStartedAt = null;
+      invalidateScores();
+      resetTechnicalOptions();
       setLoading(true);
       elements.emptyState.classList.add("hidden");
       elements.cardPanel.classList.add("hidden");
@@ -913,14 +1127,13 @@ APP_HTML = """<!doctype html>
       try {
         const today = await fetchJson(
           "/api/v1/reviews/today?limit=10",
-          {timeoutMs: 15000}
+          {timeoutMs: 15000, signal: request.controller.signal}
         );
+        if (!current()) return;
         elements.modeText.textContent = `mode: ${today.mode}`;
         elements.modeText.classList.remove("hidden");
 
         if (!today.items.length) {
-          state.currentCard = null;
-          state.cardStartedAt = null;
           elements.emptyState.classList.remove("hidden");
           return;
         }
@@ -928,13 +1141,16 @@ APP_HTML = """<!doctype html>
         const summary = today.items[0];
         const detail = await fetchJson(
           `/api/v1/cards/${summary.id}`,
-          {timeoutMs: 15000}
+          {timeoutMs: 15000, signal: request.controller.signal}
         );
-        renderCard(detail);
+        if (current()) renderCard(detail);
       } catch (error) {
-        showError(`加载失败：${error.message}`);
+        if (current()) showError(`加载失败：${error.message}`);
       } finally {
-        setLoading(false);
+        if (current()) {
+          state.cardRequest = null;
+          setLoading(false);
+        }
       }
     }
 
@@ -1066,6 +1282,9 @@ APP_HTML = """<!doctype html>
 
       form.addEventListener("submit", async (event) => {
         event.preventDefault();
+        if (state.submitting || state.editing) return;
+        state.editing = true;
+        invalidateScores();
         clearError();
         clearSuccess();
         error.classList.remove("visible");
@@ -1092,6 +1311,9 @@ APP_HTML = """<!doctype html>
           error.classList.add("visible");
           saveButton.disabled = false;
           cancelButton.disabled = false;
+        } finally {
+          state.editing = false;
+          syncControls();
         }
       });
 
@@ -1246,7 +1468,7 @@ APP_HTML = """<!doctype html>
     function renderCard(card) {
       state.currentCard = card;
       state.cardStartedAt = Date.now();
-      state.scoring = false;
+      invalidateScores();
 
       setText(elements.categoryText, formatValue(card.category));
       setText(elements.difficultyText, formatValue(card.difficulty));
@@ -1263,6 +1485,7 @@ APP_HTML = """<!doctype html>
       elements.showAnswerButton.textContent = "显示答案";
       elements.cardPanel.classList.remove("hidden");
       setButtonsDisabled(false);
+      loadTechnicalOptions(card);
     }
 
 
@@ -1436,12 +1659,14 @@ APP_HTML = """<!doctype html>
     }
 
     async function scoreCurrentAnswer(mode = "rule") {
-      if (!state.currentCard || state.scoring || state.submitting) {
+      if (!state.currentCard || state.scoring || state.submitting || state.editing
+          || state.controlsDisabled || state.activeTab !== "today") {
         return;
       }
 
       clearError();
       clearSuccess();
+      clearScorePane(elements.scoreResult);
       const answerText = elements.answerInput.value.trim();
       if (answerText.length < 30) {
         const message = "请至少输入 30 字回答后再评分";
@@ -1449,43 +1674,175 @@ APP_HTML = """<!doctype html>
         renderScoreError(message);
         return;
       }
-      state.scoring = true;
       const requestMode = getScoreRequestMode(mode);
-      const activeScoreButton =
-        requestMode === "ai_deep"
-          ? elements.deepScoreAnswerButton
-          : requestMode === "ai_quick"
-            ? elements.aiScoreAnswerButton
-            : elements.scoreAnswerButton;
-      elements.scoreAnswerButton.disabled = true;
-      elements.aiScoreAnswerButton.disabled = true;
-      elements.deepScoreAnswerButton.disabled = true;
-      activeScoreButton.textContent = getScoreLoadingText(requestMode);
-
+      const request = beginScore("legacy", answerText, requestMode);
       try {
         const score = await fetchJson("/api/v1/answer-arena/score", {
           method: "POST",
           timeoutMs: getScoreTimeoutMs(requestMode),
+          signal: request.controller.signal,
           headers: {"Content-Type": "application/json"},
           body: JSON.stringify({
-            card_id: state.currentCard.id,
+            card_id: request.card.id,
             user_answer: answerText,
             mode: requestMode,
           }),
         });
-        renderScoreResult(score);
+        if (isCurrentScore(request)) renderScoreResult(score);
       } catch (error) {
+        if (!isCurrentScore(request)) return;
         const message = formatScoreFailureMessage(error, requestMode);
         showError(message);
         renderScoreError(message);
       } finally {
-        state.scoring = false;
-        elements.scoreAnswerButton.disabled = false;
-        elements.aiScoreAnswerButton.disabled = false;
-        elements.deepScoreAnswerButton.disabled = false;
-        elements.scoreAnswerButton.textContent = "规则评分";
-        elements.aiScoreAnswerButton.textContent = "AI快评";
-        elements.deepScoreAnswerButton.textContent = "深度教练";
+        finishScore(request);
+      }
+    }
+
+    const verdictLabels = {
+      PASS: "技术通过",
+      PARTIAL: "部分满足",
+      FAIL: "技术未通过",
+      INCONCLUSIVE: "不确定，需人工判断",
+    };
+    const findingLabels = {
+      met: "满足", unmet: "未满足", clear: "未发现该错误",
+      detected: "发现关键错误", unknown: "未知", conflict: "存在冲突",
+    };
+
+    async function technicalBinding(request) {
+      // Match policy.digest's compact ASCII JSON. Escape non-ASCII UTF-16
+      // code units separately so supplementary characters match ensure_ascii.
+      const data = JSON.stringify([request.card.id, request.option.rubric_sha256, request.answer])
+        .replace(/[\\u007f-\\uffff]/g, ch => "\\\\u" + ch.charCodeAt(0).toString(16).padStart(4, "0"));
+      const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(data));
+      return Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2, "0")).join("");
+    }
+
+    async function validTechnicalResult(result, request) {
+      const option = request.option;
+      if (!result || typeof result.technical !== "string" || !Object.hasOwn(verdictLabels, result.technical)
+          || result.authenticated !== false || result.policy !== "0.2"
+          || result.question_id !== option.question_id || result.revision !== option.revision
+          || result.role !== option.role || result.rubric_sha256 !== option.rubric_sha256
+          || typeof result.provider !== "string" || !result.provider
+          || !/^[a-f0-9]{64}$/.test(result.evidence_sha256)
+          || !/^[a-f0-9]{64}$/.test(result.evidence?.request_sha256)) return false;
+      const rows = result.evidence.findings;
+      if (!Array.isArray(rows)) return false;
+      const expected = Object.keys(option.mandatory).concat(Object.keys(option.critical));
+      const seen = new Set();
+      for (const row of rows) {
+        if (!row || !expected.includes(row.criterion) || seen.has(row.criterion)
+            || !Object.hasOwn(findingLabels, row.status)
+            || typeof row.quote !== "string" || !row.quote.trim()
+            || !request.answer.includes(row.quote)
+            || typeof row.reason !== "string" || !row.reason.trim()) return false;
+        const allowed = Object.hasOwn(option.mandatory, row.criterion)
+          ? ["met", "unmet", "unknown", "conflict"] : ["clear", "detected", "unknown", "conflict"];
+        if (!allowed.includes(row.status)) return false;
+        // Never display a PASS contradicted by its own findings. The server
+        // remains the adjudicator. Inconsistency produces no replacement grade.
+        if (result.technical === "PASS" && !["met", "clear"].includes(row.status)) return false;
+        seen.add(row.criterion);
+      }
+      return rows.length === expected.length
+        && result.evidence.request_sha256 === await technicalBinding(request);
+    }
+
+    function renderTechnicalResult(result, option) {
+      const title = document.createElement("h3");
+      title.textContent = verdictLabels[result.technical];
+      const summary = document.createElement("p");
+      summary.textContent = `${option.role_label} · 规范 ${option.question_id} v${result.revision} · policy ${result.policy}`;
+      const disclaimer = document.createElement("p");
+      disclaimer.textContent = `provider: ${result.provider}；模型判断未经独立认证。此结果不自动更新学习状态。`;
+      const rows = document.createElement("div");
+      rows.className = "technical-evidence";
+      result.evidence.findings.forEach(row => {
+        const mandatory = Object.hasOwn(option.mandatory, row.criterion);
+        const block = document.createElement("section");
+        const heading = document.createElement("strong");
+        const criterion = mandatory ? option.mandatory[row.criterion] : option.critical[row.criterion];
+        heading.textContent = `${mandatory ? "必备点" : "关键错误检查"}：${criterion} · ${findingLabels[row.status]}`;
+        const quote = document.createElement("blockquote");
+        quote.textContent = `答文摘录：${row.quote}`;
+        const reason = document.createElement("p");
+        reason.textContent = `判定依据：${row.reason}`;
+        block.append(heading, quote, reason);
+        rows.appendChild(block);
+      });
+      const details = document.createElement("details");
+      const detailsTitle = document.createElement("summary");
+      detailsTitle.textContent = "评估凭据";
+      const hashes = document.createElement("p");
+      hashes.className = "technical-hint";
+      hashes.textContent = `规范：${result.rubric_sha256} ｜ 证据：${result.evidence_sha256} ｜ 请求：${result.evidence.request_sha256}`;
+      details.append(detailsTitle, hashes);
+      elements.technicalResult.replaceChildren(title, summary, disclaimer, rows, details);
+      elements.technicalResult.classList.add("visible");
+    }
+
+    function renderTechnicalError(message) {
+      const title = document.createElement("h3");
+      title.textContent = "没有技术评分结论";
+      const detail = document.createElement("p");
+      detail.textContent = message;
+      elements.technicalResult.replaceChildren(title, detail);
+      elements.technicalResult.classList.add("visible");
+    }
+
+    function technicalErrorMessage(error) {
+      if (error.status === 404 || error.status === 422) {
+        return "当前题目、规范或输入不再适用。请核实后重试。";
+      }
+      if (error.status === 502) return "模型返回的评估依据无效；不能给出结论。";
+      if (error.status === 503) return "技术评分服务暂不可用；没有进行替代评分。";
+      if (error.status === 504 || /request timed out/.test(error.message || "")) {
+        return "技术评分超时；没有结论。请勿重复点击。";
+      }
+      if (error.status === 401 || error.status === 403) return "访问受限，请重新登录或检查权限。";
+      return "技术评分请求或响应异常；没有结论。";
+    }
+
+    async function scoreTechnicalAnswer() {
+      const option = selectedTechnicalOption();
+      if (!state.currentCard || state.scoring || state.submitting || state.editing
+          || state.controlsDisabled || state.activeTab !== "today"
+          || state.technicalServiceState !== "configured" || !option) return;
+      clearError();
+      clearSuccess();
+      clearScorePane(elements.technicalResult);
+      const answer = elements.answerInput.value.trim();
+      if (!answer || Array.from(answer).length > 8000) {
+        renderTechnicalError("请输入 1–8000 字的非空回答。");
+        return;
+      }
+      const request = beginScore("technical", answer, null, option);
+      try {
+        const result = await fetchJson("/api/v1/answer-arena/technical/v1", {
+          method: "POST",
+          timeoutMs: 45000,
+          signal: request.controller.signal,
+          headers: {"Content-Type": "application/json"},
+          body: JSON.stringify({
+            card_id: request.card.id,
+            question_id: option.question_id,
+            role: option.role,
+            revision: option.revision,
+            user_answer: answer,
+          }),
+        });
+        if (!isCurrentScore(request)) return;
+        if (!await validTechnicalResult(result, request)) throw new Error("Invalid technical result");
+        if (!isCurrentScore(request)) return;
+        renderTechnicalResult(result, option);
+      } catch (error) {
+        if (!isCurrentScore(request)) return;
+        renderTechnicalError(technicalErrorMessage(error));
+        if (error.status === 404 || error.status === 422) loadTechnicalOptions(request.card);
+      } finally {
+        finishScore(request);
       }
     }
 
@@ -1495,7 +1852,8 @@ APP_HTML = """<!doctype html>
     }
 
     async function submitRating(rating) {
-      if (!state.currentCard || state.submitting) {
+      if (!state.currentCard || state.submitting || state.scoring || state.editing
+          || state.controlsDisabled || state.activeTab !== "today") {
         return;
       }
 
@@ -1529,15 +1887,30 @@ APP_HTML = """<!doctype html>
         setButtonsDisabled(false);
       } finally {
         state.submitting = false;
+        syncControls();
       }
     }
 
+    elements.answerInput.addEventListener("input", () => {
+      invalidateScores();
+      clearError();
+    });
+    elements.technicalRole.addEventListener("change", () => invalidateScores("technical"));
+    elements.technicalScoreButton.addEventListener("click", scoreTechnicalAnswer);
+    elements.cancelScoreButton.addEventListener("click", () => {
+      const kind = state.pendingScore?.kind;
+      if (!kind) return;
+      invalidateScores(kind);
+      const message = "已取消等待；已发送的请求可能仍在服务器处理。";
+      if (kind === "technical") renderTechnicalError(message);
+      else renderScoreError(message);
+    });
     elements.showAnswerButton.addEventListener("click", toggleAnswer);
     elements.scoreAnswerButton.addEventListener("click", () => scoreCurrentAnswer("rule"));
     elements.aiScoreAnswerButton.addEventListener("click", () => scoreCurrentAnswer("ai_quick"));
     elements.deepScoreAnswerButton.addEventListener("click", () => scoreCurrentAnswer("ai_deep"));
     elements.editCurrentCardButton.addEventListener("click", () => {
-      if (state.currentCard) {
+      if (state.currentCard && !state.scoring && !state.submitting && !state.editing) {
         toggleCardEditor(state.currentCard, elements.currentEditContainer);
       }
     });

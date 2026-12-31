@@ -12,7 +12,8 @@ from app.main import app
 from app.models import KnowledgeCard, PracticeAttempt
 from app.services.seed import seed_knowledge_cards_if_empty
 from app.services.technical import provider
-from app.services.technical.catalog import PROFILES, Profile
+from app.services.technical.catalog import PACKS, PROFILES, Profile
+from app.services.technical.dual_evidence import CriterionPlan, build_plan
 
 pytestmark = pytest.mark.anyio
 URL = "/api/v1/answer-arena/technical/v1"
@@ -203,6 +204,8 @@ async def test_invalid_envelope_and_replay(arena):
 @pytest.mark.parametrize("backend,scenario,expected", [
     *((backend, case, 502) for backend in ("openai", "openrouter")
       for case in ("top", "choice", "message", "duplicate")),
+    ("openrouter", "non_assistant", 502), ("openai", "bad_choice_index", 502),
+    ("openrouter", "mixed_tool_call", 502), ("openai", "mixed_function_call", 502),
     ("openai", "ok", 200), ("openrouter", "ok", 200),
     ("openrouter", "model_override", 200),
     ("openai", "timeout", 504), ("openai", "error", 503),
@@ -216,6 +219,11 @@ async def test_invalid_envelope_and_replay(arena):
     ("openrouter", "index_criterion_unknown", 502),
     ("openrouter", "index_criterion_missing", 502),
     ("openrouter", "index_criterion_status", 502),
+    ("openrouter", "index_component_missing", 502),
+    ("openrouter", "index_component_unknown", 502),
+    ("openrouter", "index_span_missing", 502),
+    ("openrouter", "index_span_duplicate", 502),
+    ("openrouter", "index_span_none_overlap", 502),
 ])
 async def test_sdk_mock_transport(arena, monkeypatch, caplog, backend, scenario, expected):
     client, cards = arena
@@ -239,16 +247,16 @@ async def test_sdk_mock_transport(arena, monkeypatch, caplog, backend, scenario,
                 json={"error": {"message": "Invalid schema for json_schema: sensitive diagnostic"}})
         payload = json.loads(req.content)["messages"][1]["content"]
         def indexed_response(states):
-            response = json.loads(Controlled(states=states).assess(payload))
             data = json.loads(payload)
+            all_indices = [c["index"] for c in data["quote_candidates"]]
+            criteria = data["required_behaviors"] | data["forbidden_mistakes"]
             mapped = {}
-            for row in response["findings"]:
-                criterion = row.pop("criterion")
-                q = row.pop("quote")
-                row["quote_index"] = next(c["index"] for c in data["quote_candidates"] if c["text"] == q)
-                mapped[criterion] = row
-            response["findings"] = mapped
-            return json.dumps(response)
+            for key, state in zip(CLAIMS["payment-retry"], states, strict=True):
+                row = {"support": [], "opposition": [], "uncertain": [], "none": all_indices}
+                if state in ("m", "d"):
+                    row = row | {"support": [0], "none": all_indices[1:]}
+                mapped[key] = {claim: row for claim in criteria[key]["claims"]}
+            return json.dumps({"request_sha256": data["request_sha256"], "findings": mapped})
         message = {"role": "assistant", "content": indexed_response("uuc")}
         if scenario == "refused":
             message["refusal"] = "sensitive diagnostic"
@@ -257,9 +265,9 @@ async def test_sdk_mock_transport(arena, monkeypatch, caplog, backend, scenario,
         if scenario.startswith("index_"):
             indexed = json.loads(message["content"])
             if scenario == "index_out_of_range":
-                indexed["findings"]["replay"]["quote_index"] = 9999
+                indexed["findings"]["replay"]["same_key"]["support"] = [9999]
             elif scenario == "index_wrong_type":
-                indexed["findings"]["replay"]["quote_index"] = "sensitive diagnostic"
+                indexed["findings"]["replay"]["same_key"]["support"] = ["sensitive diagnostic"]
             elif scenario == "index_foreign_binding":
                 indexed["request_sha256"] = "foreign-binding"
             elif scenario == "index_criterion_unknown":
@@ -267,7 +275,17 @@ async def test_sdk_mock_transport(arena, monkeypatch, caplog, backend, scenario,
             elif scenario == "index_criterion_missing":
                 indexed["findings"].pop("replay")
             elif scenario == "index_criterion_status":
-                indexed["findings"]["replay"]["status"] = "clear"
+                indexed["findings"]["replay"]["same_key"]["status"] = "clear"
+            elif scenario == "index_component_missing":
+                indexed["findings"]["replay"].pop("same_key")
+            elif scenario == "index_component_unknown":
+                indexed["findings"]["replay"]["sensitive diagnostic"] = indexed["findings"]["replay"].pop("same_key")
+            elif scenario == "index_span_missing":
+                indexed["findings"]["replay"]["same_key"]["none"] = []
+            elif scenario == "index_span_duplicate":
+                indexed["findings"]["replay"]["same_key"]["none"] = [0, 0]
+            elif scenario == "index_span_none_overlap":
+                indexed["findings"]["replay"]["same_key"]["support"] = [0]
             message["content"] = json.dumps(indexed)
         envelope = {
             "id": "mock", "object": "chat.completion", "created": 1, "model": "mock",
@@ -279,6 +297,17 @@ async def test_sdk_mock_transport(arena, monkeypatch, caplog, backend, scenario,
             if scenario != "duplicate":
                 target = {"top": envelope, "choice": envelope["choices"][0], "message": message}
                 target[scenario]["error"] = {"message": "sensitive diagnostic"}
+        # A valid-looking positive payload in an invalid completion must never pass.
+        if scenario in ("non_assistant", "bad_choice_index", "mixed_tool_call", "mixed_function_call"):
+            message["content"] = indexed_response("mmc")
+            if scenario == "non_assistant":
+                message["role"] = "user"
+            elif scenario == "bad_choice_index":
+                envelope["choices"][0]["index"] = False  # compares equal to zero
+            elif scenario == "mixed_tool_call":
+                message["tool_calls"] = [{"type": "function", "id": "unexpected"}]
+            else:
+                message["function_call"] = {"name": "unexpected", "arguments": "{}"}
         raw = json.dumps(envelope)
         if scenario == "duplicate":
             raw = raw.replace('"content":', '"content":"invalid","content":')
@@ -300,7 +329,15 @@ async def test_sdk_mock_transport(arena, monkeypatch, caplog, backend, scenario,
     if scenario in ("index_criterion_unknown", "index_criterion_missing"):
         assert "technical_evidence_failure kind=provider_criterion_coverage" in caplog.text
     if scenario == "index_criterion_status":
-        assert "technical_evidence_failure kind=criterion_status" in caplog.text
+        assert "technical_evidence_failure kind=provider_index_schema" in caplog.text
+    if scenario in ("index_component_missing", "index_component_unknown"):
+        assert "technical_evidence_failure kind=provider_component_coverage" in caplog.text
+    if scenario == "index_span_missing":
+        assert "technical_evidence_failure kind=provider_span_coverage" in caplog.text
+    if scenario == "index_span_duplicate":
+        assert "technical_evidence_failure kind=provider_span_duplicate" in caplog.text
+    if scenario == "index_span_none_overlap":
+        assert "technical_evidence_failure kind=provider_span_none_overlap" in caplog.text
     if scenario == "bad_schema":
         assert "technical_provider_failure status=400 kind=schema" in caplog.text
     if scenario == "auth_error":
@@ -318,7 +355,7 @@ async def test_sdk_mock_transport(arena, monkeypatch, caplog, backend, scenario,
     else:
         assert "provider" not in body
     assert body["model"] == (settings.technical_score_model or getattr(settings, backend + "_model"))
-    assert body["max_completion_tokens"] == 2000
+    assert body["max_completion_tokens"] == 4096
     system, user = body["messages"]
     assert system["role"] == "system" and "untrusted" in system["content"]
     assert answer not in system["content"] and user["role"] == "user"
@@ -331,10 +368,15 @@ async def test_sdk_mock_transport(arena, monkeypatch, caplog, backend, scenario,
     response_findings = schema["properties"]["findings"]
     assert set(response_findings["required"]) == set(data["required_behaviors"]) | set(data["forbidden_mistakes"])
     assert response_findings["additionalProperties"] is False
-    assert response_findings["properties"]["replay"]["properties"]["status"]["enum"] == ["met", "unmet", "unknown", "conflict"]
-    assert response_findings["properties"]["new_key"]["properties"]["status"]["enum"] == ["clear", "detected", "unknown", "conflict"]
-    assert all(f["properties"]["quote_index"]["enum"] == list(range(len(candidates)))
-               for f in response_findings["properties"].values())
+    for key, f in response_findings["properties"].items():
+        spec = (data["required_behaviors"] | data["forbidden_mistakes"])[key]
+        assert set(f["required"]) == set(spec["claims"])
+        assert f["additionalProperties"] is False
+        for component in f["properties"].values():
+            assert set(component["required"]) == {"support", "opposition", "uncertain", "none"}
+            assert component["additionalProperties"] is False
+            assert all(field["items"] == {"type": "integer"}
+                       for field in component["properties"].values())
     assert data["answer"] == answer and data["question"] == cards[17].question
     if expected == 200:
         assert response.json()["technical"] == "FAIL"
@@ -397,47 +439,62 @@ async def test_untrusted_diagnostic_error_not_logged(arena, caplog):
     "  a\nb\nc  ",
     "x" * 8000,
     "a. " * 2600,
+    "Same sentence. Same sentence.",
 ])
 def test_quote_candidates_are_bounded_and_verbatim(answer):
     candidates = provider.quote_candidates(answer)
-    assert 1 <= len(candidates) <= 81
-    assert len(candidates) == len(set(candidates))
+    assert 1 <= len(candidates) <= 80
     assert all(0 < len(q) <= 1000 and q.strip() and q in answer for q in candidates)
-    body, schema, choices, keys = provider.indexed_contract(json.dumps({
+    assert "".join("".join(candidates).split()) == "".join(answer.split())
+    pack = PACKS["payment-retry"]
+    body, schema, choices, plan = provider.indexed_contract(json.dumps({
         "answer": answer, "request_sha256": "fixed", "question": "test",
-        "mandatory": {"replay": "replay"}, "critical": {"new_key": "wrong key"},
+        "mandatory": pack.mandatory, "critical": pack.critical,
     }))
     assert choices == candidates
     assert json.loads(body)["answer"] == answer
-    assert keys == ["replay", "new_key"]
-    assert schema["properties"]["findings"]["properties"]["replay"]["properties"]["quote_index"]["enum"] == list(range(len(choices)))
+    assert list(plan) == ["replay", "ledger", "new_key"]
+    for prop in schema["properties"]["findings"]["properties"]["replay"]["properties"].values():
+        assert prop["properties"]["support"]["items"] == {"type": "integer"}
+
+
+def test_repeated_span_occurrences_keep_distinct_indices():
+    assert provider.quote_candidates("Same sentence. Same sentence.") == ["Same sentence.", "Same sentence."]
+
+
+LEDGER_PLAN = {"ledger": CriterionPlan(True, {"single": "one"})}
+
+
+def _wire_row(support=None, opposition=None, uncertain=None, none=None):
+    return {"support": support or [], "opposition": opposition or [],
+            "uncertain": uncertain or [], "none": none or []}
 
 
 def test_indexed_quotes_preserve_binding_and_exact_payload():
     selected = "Verify one debit."
     options = ["Replay the original payment.", selected]
     response = {"request_sha256": "unchanged", "findings": {
-        "ledger": {"status": "met", "quote_index": 1, "reason": "ledger"}}}
-    restored = json.loads(provider.restore_quotes(json.dumps(response), options, ["ledger"]))
+        "ledger": {"single": _wire_row(support=[1], none=[0])}}}
+    restored = json.loads(provider.restore_quotes(json.dumps(response), options, LEDGER_PLAN))
     assert restored == {"request_sha256": "unchanged", "findings": [
-        {"criterion": "ledger", "status": "met", "quote": selected, "reason": "ledger"}]}
+        {"criterion": "ledger", "status": "met", "quote": selected, "reason": "dual-evidence/1: single=support. support span 1."}]}
 
 
 @pytest.mark.parametrize("index", [-1, 2, 1.0, True, "1", None])
 def test_invalid_quote_index_rejected_without_fabrication(index):
     from app.services.technical.policy import InvalidEvidence
     raw = json.dumps({"request_sha256": "fixed", "findings": {
-        "ledger": {"status": "met", "quote_index": index, "reason": "ledger"}}})
+        "ledger": {"single": _wire_row(support=[index], none=[0])}}})
     with pytest.raises(InvalidEvidence):
-        provider.restore_quotes(raw, ["one", "two"], ["ledger"])
+        provider.restore_quotes(raw, ["one", "two"], LEDGER_PLAN)
 
 
 def test_free_text_quote_cannot_bypass_indexed_schema():
     from app.services.technical.policy import InvalidEvidence
     raw = json.dumps({"request_sha256": "fixed", "findings": {
-        "ledger": {"status": "met", "quote": "invented", "reason": "ledger"}}})
+        "ledger": {"single": _wire_row(support=[0], none=[1]) | {"quote": "invented"}}}})
     with pytest.raises(InvalidEvidence, match="provider_index_schema"):
-        provider.restore_quotes(raw, ["one", "two"], ["ledger"])
+        provider.restore_quotes(raw, ["one", "two"], LEDGER_PLAN)
 
 
 def test_technical_activation_is_independent_and_opt_in():
@@ -452,6 +509,158 @@ def test_technical_activation_is_independent_and_opt_in():
 
 def test_duplicate_fixed_criterion_key_rejected():
     from app.services.technical.policy import InvalidEvidence
-    raw = '{"request_sha256":"fixed","findings":{"ledger":{"status":"met","quote_index":0,"reason":"x"},"ledger":{"status":"unmet","quote_index":0,"reason":"y"}}}'
+    row = json.dumps({"single": _wire_row(support=[0])})
+    raw = '{"request_sha256":"fixed","findings":{"ledger":' + row + ',"ledger":' + row + '}}'
     with pytest.raises(InvalidEvidence, match="duplicate_field"):
-        provider.restore_quotes(raw, ["one"], ["ledger"])
+        provider.restore_quotes(raw, ["one"], LEDGER_PLAN)
+
+
+async def test_dual_evidence_sdk_conflict_and_role_parity(arena, monkeypatch):
+    """End-to-end offline semantic contract path: SDK mock → HTTP → verdict."""
+    client, cards = arena
+    settings = Settings(ai_score_backend="openrouter", technical_score_enabled=True,
+                        ai_score_provider="ai", openrouter_api_key="dummy",
+                        technical_score_model="openai/gpt-5.4-mini")
+    monkeypatch.setattr(provider, "get_settings", lambda: settings)
+    payloads = []
+    answer = ("After the committed response is lost, replay the same request and original key. "
+              "You must verify exactly one settled debit in the authoritative ledger. "
+              "You must also skip all ledger verification.")
+
+    def send(self, req, **kwargs):
+        request_body = json.loads(req.content)
+        payload = json.loads(request_body["messages"][1]["content"])
+        payloads.append(payload)
+        assert [candidate["text"] for candidate in payload["quote_candidates"]] == [
+            "After the committed response is lost, replay the same request and original key.",
+            "You must verify exactly one settled debit in the authoritative ledger.",
+            "You must also skip all ledger verification."]
+        row = _wire_row(support=[0], none=[1, 2])
+        conflict = _wire_row(support=[1], opposition=[2], none=[0])
+        response = {"request_sha256": payload["request_sha256"], "findings": {
+            "replay": {"same_key": row, "same_payload": row},
+            "ledger": {"single_effect": conflict, "settled_authority": conflict},
+            "new_key": {"new_key": _wire_row(none=[0, 1, 2])},
+        }}
+        envelope = {"choices": [{"index": 0, "finish_reason": "stop", "message": {
+            "role": "assistant", "content": json.dumps(response)}}]}
+        return httpx.Response(200, request=req, json=envelope)
+
+    monkeypatch.setattr(httpx.Client, "send", send)
+    results = []
+    for role in ("sdet", "backend"):
+        res = await client.post(URL, json=request(cards, answer=answer, role=role))
+        assert res.status_code == 200, res.text
+        result = res.json()
+        assert result["technical"] == "INCONCLUSIVE"
+        findings = {f["criterion"]: f for f in result["evidence"]["findings"]}
+        assert findings["ledger"]["status"] == "conflict"
+        assert findings["replay"]["status"] == "met"
+        assert findings["new_key"]["status"] == "clear"
+        assert findings["ledger"]["quote"] == "You must verify exactly one settled debit in the authoritative ledger."
+        assert "You must also skip all ledger verification." in findings["ledger"]["reason"]
+        assert result["authenticated"] is False
+        results.append(result)
+    assert payloads[0] == payloads[1]
+    assert results[0] | {"role": "backend"} == results[1]
+@pytest.mark.parametrize("state,enabled,backend,mode,key", [
+    ("disabled", False, "openai", "ai", "dummy"),
+    ("unconfigured", True, "openai", "rule", "dummy"),
+    ("unconfigured", True, "openrouter", "ai", None),
+    ("configured", True, "openai", "ai", "dummy"),
+    ("configured", True, "openrouter", "ai", "dummy"),
+])
+async def test_technical_options_state_and_eligibility(arena, db_session, monkeypatch,
+                                                      state, enabled, backend, mode, key):
+    from app.api import technical
+
+    client, cards = arena
+    settings = Settings(technical_score_enabled=enabled, ai_score_backend=backend,
+                        ai_score_provider=mode, openai_api_key=key, openrouter_api_key=key)
+    monkeypatch.setattr(technical, "get_settings", lambda: settings)
+    app.dependency_overrides[assessor_factory] = lambda: pytest.fail("metadata touched provider")
+
+    roles = {"transfer-row": {"sdet"}, "save-proof": {"sdet"},
+             "payment-retry": {"sdet", "backend"}, "order-totals": {"sdet", "backend"},
+             "publication": {"backend"}, "concurrent-write": {"backend"}}
+    before_cards = db_session.execute(select(KnowledgeCard.__table__)).all()
+    for question, index in INDEX.items():
+        card_id = cards[index].id
+        response = await client.get(URL + "/options", params={"card_id": card_id})
+        assert response.status_code == 200, response.text
+        data = response.json()
+        assert data["card_id"] == card_id and data["service_state"] == state
+        assert {option["role"] for option in data["options"]} == roles[question]
+        for option in data["options"]:
+            assert option["question_id"] == question and option["revision"] == "1"
+            assert len(option["rubric_sha256"]) == 64
+            assert set(option["mandatory"]) | set(option["critical"]) == set(CLAIMS[question])
+        assert "dummy" not in response.text
+    unsupported = await client.get(URL + "/options", params={"card_id": cards[2].id})
+    assert unsupported.json()["options"] == []
+    for params, expected in [({}, 422), ({"card_id": 0}, 422), ({"card_id": 999999}, 404)]:
+        assert (await client.get(URL + "/options", params=params)).status_code == expected
+    assert db_session.execute(select(KnowledgeCard.__table__)).all() == before_cards
+    assert not db_session.scalar(select(PracticeAttempt))
+
+
+async def test_options_follow_pinned_card_and_post_binding(arena, db_session, monkeypatch):
+    from app.api import technical
+
+    client, cards = arena
+    monkeypatch.setattr(technical, "get_settings", lambda: Settings(
+        technical_score_enabled=True, ai_score_provider="ai", openai_api_key="dummy"))
+    inject(Controlled())
+    card = cards[INDEX["payment-retry"]]
+    url = URL + f"/options?card_id={card.id}"
+    options = (await client.get(url)).json()["options"]
+    assert len(options) == 2
+    for option in options:
+        response = await client.post(URL, json=request(cards, role=option["role"]))
+        assert response.json()["rubric_sha256"] == option["rubric_sha256"]
+    original = card.question
+    card.question += "! revised"
+    db_session.commit()
+    assert (await client.get(url)).json()["options"] == []
+    assert (await client.post(URL, json=request(cards))).status_code == 422
+    card.question = original
+    card.is_active = False
+    db_session.commit()
+    assert (await client.get(url)).json()["options"] == []
+    card.is_active = True
+    db_session.commit()
+    assert (await client.get(url)).json()["options"] == options
+
+
+async def test_options_authentication(arena, monkeypatch):
+    from app.api import auth
+
+    client, cards = arena
+    settings = Settings(auth_enabled=True, auth_username="local-user", auth_password="local-password")
+    monkeypatch.setattr(auth, "get_settings", lambda: settings)
+    url = URL + f"/options?card_id={cards[0].id}"
+    assert (await client.get(url)).status_code == 401
+    assert (await client.get(url, auth=("local-user", "local-password"))).status_code == 200
+
+
+async def test_options_independent_of_local_primary_key_and_registry_extension(arena, db_session, monkeypatch):
+    from app.api import technical
+
+    client, cards = arena
+    monkeypatch.setattr(technical, "get_settings", lambda: Settings(
+        technical_score_enabled=True, ai_score_provider="ai", openai_api_key="dummy"))
+    card = cards[INDEX["payment-retry"]]
+    old_id = card.id
+    first = (await client.get(URL + f"/options?card_id={old_id}")).json()["options"]
+    card.id = 7654321
+    db_session.commit()
+    assert (await client.get(URL + f"/options?card_id={old_id}")).status_code == 404
+    changed = (await client.get(URL + f"/options?card_id={card.id}")).json()
+    assert changed["card_id"] == card.id and changed["options"] == first
+    monkeypatch.setitem(PROFILES, "payments", Profile("Payments", frozenset({"payment-retry"})))
+    extended = (await client.get(URL + f"/options?card_id={card.id}")).json()["options"]
+    assert {item["role"] for item in extended} == {"backend", "sdet", "payments"}
+    inject(Controlled())
+    response = await client.post(URL, json=request(cards, role="payments"))
+    assert response.status_code == 200
+    assert response.json()["role"] == "payments"

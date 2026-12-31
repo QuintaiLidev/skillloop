@@ -1,12 +1,11 @@
 from collections.abc import Callable
-from dataclasses import asdict
 import json
 from typing import Literal
 
 from pydantic import Field, field_validator
 
 from app.models import KnowledgeCard
-from .catalog import lookup
+from .catalog import lookup, rubric_digest
 from .policy import Assessment, StrictModel, Verdict, adjudicate, digest
 from .provider import Assessor
 
@@ -48,8 +47,7 @@ def evaluate(data: TechnicalRequest, card: KnowledgeCard,
     pack = lookup(data.role, data.question_id, data.revision, card)
     if not pack:
         raise Unsupported
-    rubric = asdict(pack)
-    rubric_hash = digest([data.question_id, rubric])
+    rubric_hash = rubric_digest(data.question_id, pack)
     binding = digest([data.card_id, rubric_hash, data.user_answer])
     payload = json.dumps({
         "request_sha256": binding,

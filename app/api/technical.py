@@ -1,14 +1,16 @@
 import json
 import logging
 from collections.abc import Callable
-from typing import Annotated
+from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.routing import APIRoute
 
 from app.api.answer_arena import AnswerArenaServiceDep
+from app.core.config import get_settings
 from app.services.exceptions import AiScoringUnavailableError
-from app.services.technical.policy import InvalidEvidence, unique
+from app.services.technical.catalog import PROFILES, matching_options, rubric_digest
+from app.services.technical.policy import InvalidEvidence, StrictModel, unique
 from app.services.technical.provider import Assessor, configured
 from app.services.technical.scoring import TechnicalRequest, TechnicalResult, Unsupported, evaluate
 
@@ -21,10 +23,11 @@ class UniqueJSONRoute(APIRoute):
         handler = super().get_route_handler()
 
         async def checked(request: Request):
-            try:
-                json.loads(await request.body(), object_pairs_hook=unique)
-            except (ValueError, RecursionError):
-                raise HTTPException(422, "Invalid or ambiguous JSON") from None
+            if request.method == "POST":
+                try:
+                    json.loads(await request.body(), object_pairs_hook=unique)
+                except (ValueError, RecursionError):
+                    raise HTTPException(422, "Invalid or ambiguous JSON") from None
             return await handler(request)
 
         return checked
@@ -35,6 +38,45 @@ router = APIRouter(prefix="/answer-arena", tags=["Answer Arena"], route_class=Un
 
 def assessor_factory() -> Callable[[], Assessor]:
     return configured
+
+
+class TechnicalOption(StrictModel):
+    role: str
+    role_label: str
+    question_id: str
+    revision: str
+    rubric_sha256: str
+    mandatory: dict[str, str]
+    critical: dict[str, str]
+
+
+class TechnicalOptions(StrictModel):
+    card_id: int
+    service_state: Literal["disabled", "unconfigured", "configured"]
+    options: list[TechnicalOption]
+
+
+@router.get("/technical/v1/options", response_model=TechnicalOptions)
+def technical_options(
+    card_id: Annotated[int, Query(gt=0, le=2**63 - 1)],
+    service: AnswerArenaServiceDep,
+) -> TechnicalOptions:
+    card = service.card_repository.get_by_id(card_id)
+    if card is None:
+        raise HTTPException(404, "Card not found")
+    settings = get_settings()
+    key = (settings.openrouter_api_key if settings.ai_score_backend == "openrouter"
+           else settings.openai_api_key)
+    service_state = ("disabled" if not settings.technical_score_enabled else
+                     "unconfigured" if settings.ai_score_provider != "ai" or not key else
+                     "configured")
+    options = [
+        TechnicalOption(role=role, role_label=PROFILES[role].label, question_id=question_id,
+                        revision=pack.revision, rubric_sha256=rubric_digest(question_id, pack),
+                        mandatory=pack.mandatory, critical=pack.critical)
+        for role, question_id, pack in matching_options(card)
+    ]
+    return TechnicalOptions(card_id=card.id, service_state=service_state, options=options)
 
 
 @router.post("/technical/v1", response_model=TechnicalResult)
@@ -68,6 +110,8 @@ def technical_score(
             "provider_envelope", "provider_choices", "provider_finish", "provider_message",
             "provider_quote_candidates", "provider_index_payload", "provider_index_schema",
             "provider_quote_index", "provider_criterion_coverage",
+            "provider_component_coverage", "provider_span_duplicate",
+            "provider_span_none_overlap", "provider_span_coverage",
         }:
             label = "unknown"
         logger.warning("technical_evidence_failure kind=%s", label)

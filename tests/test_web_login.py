@@ -220,3 +220,31 @@ def test_session_scoring_and_practice(account, db_session):
     assert not list(db_session.scalars(select(PracticeAttempt)))
     assert client.post(PRACTICE, json=data, headers=SAME).is_success
     assert len(list(db_session.scalars(select(PracticeAttempt)))) == 1
+
+
+def test_technical_options_in_authenticated_web_flow(account, db_session):
+    client, credentials = account
+    assert seed_knowledge_cards_if_empty(db_session, SEED) == 36
+    cards = list(db_session.scalars(select(KnowledgeCard).order_by(KnowledgeCard.id)))
+    provider = Controlled()
+    client.app.dependency_overrides[assessor_factory] = lambda: lambda: provider
+    payload = technical_request(cards)
+    options_url = URL + f"/options?card_id={payload['card_id']}"
+    assert client.get(options_url).status_code == 401
+    metadata = client.get(options_url, auth=tuple(credentials.values()))
+    assert metadata.status_code == 200
+    assert metadata.headers["cache-control"] == "no-store"
+    assert {option["role"] for option in metadata.json()["options"]} == {"backend", "sdet"}
+    assert provider.calls == []
+    login(account)
+    assert client.get(options_url).json() == metadata.json()
+    assert provider.calls == []
+    assert client.post(URL, json=payload, headers={"Origin": "https://foreign.test"}).status_code == 403
+    assert provider.calls == []
+    result = client.post(URL, json=payload, headers=SAME)
+    assert result.status_code == 200 and len(provider.calls) == 1
+    option = next(item for item in metadata.json()["options"] if item["role"] == payload["role"])
+    assert result.json()["rubric_sha256"] == option["rubric_sha256"]
+    assert not list(db_session.scalars(select(PracticeAttempt)))
+    client.post("/logout", headers=SAME)
+    assert client.get(options_url).status_code == 401

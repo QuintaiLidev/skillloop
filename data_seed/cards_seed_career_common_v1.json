@@ -1,0 +1,121 @@
+[
+  {
+    "title": "Two segment rates improve but the total drops",
+    "category": "real_business_case",
+    "difficulty": "medium",
+    "question_type": "subjective",
+    "core_knowledge": "Weighted rates, mix shift, comparable performance",
+    "question": "A support team resolves 90 of 100 simple requests and 1 of 10 complex requests in week 1. In week 2 it resolves 19 of 20 simple requests and 40 of 200 complex requests. The overall resolved percentage falls. Did both types get worse? Calculate the rates and explain what to compare.",
+    "reference_answer": "No. Simple requests improved from 90% to 95%; complex requests improved from 10% to 20%. Overall resolution fell from 91/110 (about 82.7%) to 59/220 (about 26.8%) because complex requests became a much larger share. Compare each segment and, if a single comparison is needed, recompute both weeks with the same segment weights.\n\nFollow-up — Which data would you check?\nConfirm the classification, time window and denominator are consistent.\n\nWatch out — The unweighted average of segment rates is not the overall rate unless the segment sizes are equal.",
+    "scoring_rules": {},
+    "tags": [
+      "career",
+      "layer-common",
+      "pack-v1",
+      "rubric:cohort-weighting@1",
+      "metrics",
+      "decision-quality"
+    ],
+    "source_reference": "career-common-v1"
+  },
+  {
+    "title": "A useful report without personal details",
+    "category": "real_business_case",
+    "difficulty": "medium",
+    "question_type": "subjective",
+    "core_knowledge": "Data minimization, defined purpose, sharing authorization",
+    "question": "A supplier asks for a customer spreadsheet with names, home addresses and district codes to estimate regional delivery demand. The required output is only the number of customers per district; sharing raw customer records is not authorized. What would you share and what would you check first?",
+    "reference_answer": "Produce district-level counts from the approved data source, suppressing small cells if they could identify individuals. Do not send the underlying names or addresses. Check that the intended recipient and purpose are approved for the aggregate, that the report has no hidden raw rows, and that the delivery channel is permitted.\n\nFollow-up — What if the supplier insists on raw rows?\nRefer the new purpose and data request to the data owner for authorization; do not disclose the raw records meanwhile.\n\nWatch out — Removing names alone does not anonymize a list of home addresses.",
+    "scoring_rules": {},
+    "tags": [
+      "career",
+      "layer-common",
+      "pack-v1",
+      "rubric:purpose-limited-sharing@1",
+      "privacy",
+      "safe-delivery",
+      "collaboration"
+    ],
+    "source_reference": "career-common-v1"
+  },
+  {
+    "title": "A deadline with a deferrable enhancement",
+    "category": "real_business_case",
+    "difficulty": "medium",
+    "question_type": "subjective",
+    "core_knowledge": "Priority constraints, scoped delivery, stakeholder acceptance",
+    "question": "A sponsor says the essential workflow and its decision deadline are fixed. A decorative export would finish two days later and is explicitly optional. A smaller release can deliver the verified workflow on time without the export. How would you recommend proceeding and document what is delivered?",
+    "reference_answer": "Recommend the smaller verified release by the deadline. Keep the export explicitly outside this release; confirm the scope and acceptance with the sponsor and record the separate owner and next checkpoint for the optional export if it is still wanted. Do not imply the export is complete.\n\nFollow-up — What if export becomes essential?\nReopen the scope/deadline decision with the sponsor and estimate again.\n\nWatch out — Silently changing an agreed commitment undermines trust even when the smaller release is useful.",
+    "scoring_rules": {},
+    "tags": [
+      "career",
+      "layer-common",
+      "pack-v1",
+      "rubric:deadline-scope@1",
+      "prioritization",
+      "decision-quality",
+      "safe-delivery",
+      "collaboration"
+    ],
+    "source_reference": "career-common-v1"
+  },
+  {
+    "title": "Two trustworthy reports disagree",
+    "category": "real_business_case",
+    "difficulty": "medium",
+    "question_type": "subjective",
+    "core_knowledge": "Evidence lineage, as-of timestamps, reconciliation",
+    "question": "An operations report published at 09:00 counts 120 completed cases as of midnight. A dashboard refreshed at 09:05 reports 138 completed cases as of 09:00. Someone says one report is wrong. What checks would you perform before deciding?",
+    "reference_answer": "The reports use different as-of times; they need not disagree. First align the cutoff, case definition, scope and status definition. Re-run or extract both at the same point and reconcile the completed case IDs (including status changes, duplicates and missing records). Publication time is not the same as data cutoff. If they still differ, identify the unmatched records and cause rather than choosing the later screen by default.\n\nFollow-up — What if historical dashboard snapshots are unavailable?\nState that the like-for-like comparison is blocked and use an authoritative timestamped export if available.\n\nWatch out — A newer refresh does not make a different measurement a correction.",
+    "scoring_rules": {},
+    "tags": [
+      "career",
+      "layer-common",
+      "pack-v1",
+      "rubric:report-cutoff@1",
+      "evidence",
+      "decision-quality",
+      "collaboration"
+    ],
+    "source_reference": "career-common-v1"
+  },
+  {
+    "title": "An improvement claim without a control",
+    "category": "real_business_case",
+    "difficulty": "medium",
+    "question_type": "subjective",
+    "core_knowledge": "Confounding, controlled comparison, consistent outcome metric",
+    "question": "After a new employee onboarding guide is introduced, 70% of the next cohort completes onboarding within seven days, versus 50% of a previous cohort. The cohorts joined in different seasons and had different job mixes. How would you test whether the guide itself caused the increase?",
+    "reference_answer": "The difference is encouraging but does not establish causation. Compare concurrent groups assigned randomly to the old and new guides where practical, maintaining the same completion definition and seven-day observation window. If randomization is not feasible, use comparable contemporaneous cohorts by job mix and season, acknowledge remaining confounding and quantify uncertainty.\n\nFollow-up — What if the guide is already rolled out everywhere?\nA phased rollout or defensible historical comparison may help, but document the design limitations.\n\nWatch out — The size of an improvement does not by itself remove cohort-selection bias.",
+    "scoring_rules": {},
+    "tags": [
+      "career",
+      "layer-common",
+      "pack-v1",
+      "rubric:cohort-experiment@1",
+      "experimentation",
+      "decision-quality"
+    ],
+    "source_reference": "career-common-v1"
+  },
+  {
+    "title": "A delivery estimate awaiting a dependency",
+    "category": "project_explanation",
+    "difficulty": "medium",
+    "question_type": "subjective",
+    "core_knowledge": "Known state, conditional forecast, decision-ready handoff",
+    "question": "Work that your team controls has passed its internal verification. A required vendor file has no confirmed arrival date; final delivery can happen within one working day after a valid file arrives. A stakeholder asks you to confirm tomorrow as the final delivery day. How do you respond?",
+    "reference_answer": "Say what is verified and what is still blocked: our internal work passed, but the vendor file has no confirmed ETA. If a valid file arrives early enough today, we can target tomorrow; otherwise plan for the working day after validated receipt and update the stakeholder. Assign the vendor contact/owner a checkpoint for the file ETA and validation. Don't give an unconditional promise or confuse internal verification with business delivery.\n\nFollow-up — What if the file arrives but is invalid?\nReport the validation issue and update the estimate; receipt alone does not clear the dependency.\n\nWatch out — An optimistic date is not a confirmed commitment.",
+    "scoring_rules": {},
+    "tags": [
+      "career",
+      "layer-common",
+      "pack-v1",
+      "rubric:conditional-commitment@1",
+      "communication",
+      "collaboration",
+      "safe-delivery"
+    ],
+    "source_reference": "career-common-v1"
+  }
+]
