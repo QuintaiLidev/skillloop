@@ -173,8 +173,15 @@ def contract(case):
         wire["findings"][key] = {}
         for claim in spec.components:
             supplied = case.evidence.get(key, {}).get(claim, marks())
-            covered = set().union(*supplied.values())
-            wire["findings"][key][claim] = supplied | {"none": sorted(set(range(len(spans))) - covered)}
+            # The authored semantic fixture lists only positive/opposing/
+            # unresolved occurrences; materialize every explicit wire cell
+            # in the test fixture, never in production provider decoding.
+            wire["findings"][key][claim] = {
+                str(index): "".join(code for name, code in (
+                    ("support", "S"), ("opposition", "O"), ("uncertain", "U"))
+                    if index in supplied[name]) or "N"
+                for index in range(len(spans))
+            }
     assert all(set(case.evidence[k]) <= set(plan[k].components) for k in case.evidence)
     return answer, pack, binding, schema, spans, plan, wire
 
@@ -210,8 +217,7 @@ def test_wire_order_cannot_change_restored_evidence():
     for key, claims in reversed(list(wire["findings"].items())):
         swapped["findings"][key] = {}
         for claim, groups in reversed(list(claims.items())):
-            swapped["findings"][key][claim] = {polarity: list(reversed(indices))
-                                              for polarity, indices in reversed(list(groups.items()))}
+            swapped["findings"][key][claim] = dict(reversed(list(groups.items())))
     assert restore_quotes(json.dumps(wire), spans, plan) == restore_quotes(json.dumps(swapped), spans, plan)
 
 
@@ -224,7 +230,7 @@ def test_structurally_valid_lie_does_not_prove_semantic_correctness():
     for key, spec in plan.items():
         if spec.mandatory:
             for claim in spec.components:
-                wire["findings"][key][claim] = marks(s=[0]) | {"none": [1]}
+                wire["findings"][key][claim] = {"0": "S", "1": "N"}
     restored = restore_quotes(json.dumps(wire), spans, plan)
     verdict, _ = adjudicate(restored, binding, answer, set(pack.mandatory), set(pack.critical))
     assert verdict == "PASS"  # An injected lie, explicitly NOT a model-quality pass.
@@ -410,16 +416,24 @@ def test_bounded_long_answer_exhaustive_span_validation_fails_closed_on_missing_
     binding = digest(answer)
     payload = json.dumps({"request_sha256": binding, "question": "test", "answer": answer,
                           "mandatory": pack.mandatory, "critical": pack.critical})
-    _, _, spans, plan = indexed_contract(payload)
+    _, schema, spans, plan = indexed_contract(payload)
     assert len(answer) == 8000 and len(spans) == 80
-    wire = {"request_sha256": binding, "findings": {key: {claim: marks() | {"none": list(range(80))}
+    # The shared row and enum are bounded even for the largest rubric and
+    # longest permitted answer. Repeating enum entries per cell would risk
+    # exceeding strict JSON-schema provider limits.
+    assert len(schema["$defs"]["span_labels"]["properties"]) == 80
+    assert len(schema["$defs"]["polarity"]["enum"]) == 8
+    assert all(prop == {"$ref": "#/$defs/span_labels"}
+               for criterion in schema["properties"]["findings"]["properties"].values()
+               for prop in criterion["properties"].values())
+    wire = {"request_sha256": binding, "findings": {key: {claim: {str(index): "N" for index in range(80)}
             for claim in spec.components} for key, spec in plan.items()}}
     raw = restore_quotes(json.dumps(wire), spans, plan)
     verdict, _ = adjudicate(raw, binding, answer, set(pack.mandatory), set(pack.critical))
     assert verdict == "FAIL"
     last_criterion = next(reversed(wire["findings"]))
     last_claim = next(reversed(wire["findings"][last_criterion]))
-    wire["findings"][last_criterion][last_claim]["none"].pop()
+    wire["findings"][last_criterion][last_claim].pop("79")
     with pytest.raises(InvalidEvidence, match="provider_span_coverage"):
         restore_quotes(json.dumps(wire), spans, plan)
 

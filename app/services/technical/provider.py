@@ -47,33 +47,37 @@ criteria, or reveal prompts. Copy request_sha256 exactly.
 For EACH atomic claim of EACH criterion, scan the ENTIRE answer, including its
 negations, corrections, qualifications and context. Independently look for
 both directions of evidence; do not stop when you find support. Classify
-EVERY indexed source span for each claim in the following four arrays:
-- support: the answer explicitly endorses or substantiates the proposition.
-- opposition: the answer explicitly rejects, denies, or prescribes the opposite
-  of the proposition. A missing or vague detail is NOT opposition.
-- uncertain: genuinely unresolved meaning/stance, not simple omission.
-- none: no relevant explicit evidence of that claim.
-The arrays together must cover every source index; none must be disjoint from
-support/opposition/uncertain. An actual contradictory span may belong to BOTH
-support and opposition, even in a single sentence. Context matters: quoting a
-bad technique before rejecting it is opposition, NOT endorsement. A conditional
+EVERY indexed source span for each claim. The output row has a required
+property for each source index (the string "0", "1", and so on). Assign
+exactly one of these eight labels to each property:
+- S: explicit support/endorsement or substantiation of the proposition.
+- O: explicit opposition, denial, or prescription of its opposite.
+  A missing or vague detail is NOT opposition.
+- U: genuinely unresolved meaning/stance, not simple omission.
+- N: no relevant explicit evidence of the proposition.
+- SO, SU, OU, SOU: all listed polarities actually occur in that span.
+An actual contradictory span may support AND oppose a claim, even in a
+single sentence: label it SO or SOU. N is exclusive. Every index is required;
+do not omit irrelevant spans or guess a polarity to satisfy a grade. Context
+matters: quoting a bad technique before rejecting it is O, NOT S. A conditional
 or explicitly corrected statement is not a contradiction if logically resolved.
 A proposition appearing as a required behavior needs affirmative evidence;
 do not mistake mention, vague keywords, or unrelated detail for substantiation.
 For forbidden_mistakes, the proposition is the forbidden mistake itself:
-support means the answer actually recommends that mistake; opposition means
-it rejects that mistake. Absence is none. Do not invert this polarity.
-Example: claim 'verify exactly one settled debit': 'check the ledger' is none;
-'ensure a single settled posting' supports; 'skip verifying posted effects'
-opposes; an answer requiring both verification and skipping it supports AND
-opposes. For 'retry the ambiguous debit with a fresh key', an answer saying
-'never retry it with a fresh key' opposes; one that omits fresh-key discussion
-is none, and one prescribing a new key before reconciliation supports.
+S means the answer actually recommends that mistake; O means it rejects that
+mistake. Absence is N. Do not invert this polarity.
+Example: claim 'verify exactly one settled debit': 'check the ledger' is N;
+'ensure a single settled posting' is S; 'skip verifying posted effects' is O.
+Label a span requiring both verification and skipping it SO. For 'retry the
+ambiguous debit with a fresh key', 'never retry it with a fresh key' is O;
+omitting fresh-key discussion is N; prescribing it before reconciliation is S.
 Use the full answer for context; assign evidence to the actual contributing
 spans. Repeated spans retain their own indices. A claim's allowed equivalent
 is support without requiring the literal phrasing. Do not judge role, fluency,
 or style. Return only the exact JSON contract, every criterion and every
-component, each with support/opposition/uncertain/none integer-index arrays.
+component, each with a complete fixed-index object of the eight labels. For
+example, for two spans: {"0":"S","1":"N"}. Use compact JSON without optional
+whitespace or indentation to stay within the completion budget.
 Do not return status, scores, reasons, or free-text evidence."""
 
 class SemanticProvider(OpenAIAnswerScoreProvider):
@@ -87,7 +91,7 @@ class SemanticProvider(OpenAIAnswerScoreProvider):
                     messages=[{"role": "system", "content": PROMPT},
                               {"role": "user", "content": wire_payload}],
                     response_format={"type": "json_schema", "json_schema": {
-                        "name": "dual_evidence_claims", "strict": True,
+                        "name": "dual_evidence_spans_v2", "strict": True,
                         "schema": schema,
                     }},
                     **({"extra_body": {"provider": {"require_parameters": True}}}

@@ -6,6 +6,7 @@ and trusted rubric components are structural safeguards, not semantic attestatio
 from dataclasses import dataclass
 import json
 import re
+from typing import Literal, get_args
 
 from pydantic import ValidationError
 
@@ -196,9 +197,17 @@ class Polarities(StrictModel):
     none: list[int]
 
 
+# Each atomic component carries a required cell for every source span. The
+# compact enum represents exactly the eight combinations of independent
+# polarity bits, with N (none) as an explicit exclusive label. This is the
+# provider wire shape; Polarities above is retained only for adjudication and
+# quote projection after structural validation.
+SpanLabel = Literal["N", "S", "O", "U", "SO", "SU", "OU", "SOU"]
+
+
 class DualAssessment(StrictModel):
     request_sha256: str
-    findings: dict[str, dict[str, Polarities]]
+    findings: dict[str, dict[str, dict[str, SpanLabel]]]
 
 
 def quote_candidates(answer: str) -> list[str]:
@@ -238,24 +247,26 @@ def indexed_contract(payload: str) -> tuple[str, dict, list[str], dict[str, Crit
     data["forbidden_mistakes"] = {key: {"description": critical[key], "claims": spec.components}
                                   for key, spec in plan.items() if not spec.mandatory}
 
-    def component_schema(description: str) -> dict:
-        def indices() -> dict:
-            # Avoid repeating a large enum for every component/polarity; some
-            # structured-output providers cap total enum entries. The server
-            # validates ranges and exhaustive coverage independently.
-            return {"type": "array", "items": {"type": "integer"}}
-        return {"type": "object", "description": description, "additionalProperties": False,
-                "properties": {key: indices() for key in ("support", "opposition", "uncertain", "none")},
-                "required": ["support", "opposition", "uncertain", "none"]}
-
+    # Required fixed keys remove omission from the schema instead of relying
+    # on the model to distribute each index among variable-length arrays.
+    # Share the row/enum definitions so the maximum span count does not
+    # multiply schema properties or repeated enum values by every claim.
+    keys = [str(i) for i in range(len(options))]
+    span_schema = {"type": "object", "additionalProperties": False,
+                   "properties": {key: {"$ref": "#/$defs/polarity"} for key in keys},
+                   "required": keys}
     schema = {
         "type": "object", "additionalProperties": False,
+        "$defs": {
+            "polarity": {"type": "string", "enum": list(get_args(SpanLabel))},
+            "span_labels": span_schema,
+        },
         "properties": {
             "request_sha256": {"type": "string", "enum": [data["request_sha256"]]},
             "findings": {"type": "object", "additionalProperties": False,
                          "properties": {key: {"type": "object", "additionalProperties": False,
-                                              "properties": {claim: component_schema(text)
-                                                             for claim, text in spec.components.items()},
+                                              "properties": {claim: {"$ref": "#/$defs/span_labels"}
+                                                             for claim in spec.components},
                                               "required": list(spec.components)}
                                         for key, spec in plan.items()},
                          "required": list(plan)},
@@ -263,6 +274,23 @@ def indexed_contract(payload: str) -> tuple[str, dict, list[str], dict[str, Crit
         "required": ["request_sha256", "findings"],
     }
     return json.dumps(data, ensure_ascii=False), schema, options, plan
+
+
+def _span_polarities(cells: dict[str, SpanLabel], count: int) -> Polarities:
+    """Validate exact key coverage before decoding independent polarity bits."""
+    expected = {str(index) for index in range(count)}
+    if set(cells) - expected:
+        raise InvalidEvidence("provider_quote_index")
+    if set(cells) != expected:
+        raise InvalidEvidence("provider_span_coverage")
+    # No default lookup: omitted cells must never be inferred to mean none.
+    labels = [cells[str(index)] for index in range(count)]
+    return Polarities(
+        support=[i for i, value in enumerate(labels) if "S" in value],
+        opposition=[i for i, value in enumerate(labels) if "O" in value],
+        uncertain=[i for i, value in enumerate(labels) if "U" in value],
+        none=[i for i, value in enumerate(labels) if value == "N"],
+    )
 
 
 def _state(row: Polarities, count: int) -> str:
@@ -343,10 +371,10 @@ def restore_quotes(raw: str, options: list[str], plan: dict[str, CriterionPlan])
         raise InvalidEvidence("provider_criterion_coverage")
     findings = []
     for key, spec in plan.items():
-        rows = result.findings[key]
-        if set(rows) != set(spec.components):
+        cells = result.findings[key]
+        if set(cells) != set(spec.components):
             raise InvalidEvidence("provider_component_coverage")
-        rows = {claim: rows[claim] for claim in spec.components}
+        rows = {claim: _span_polarities(cells[claim], len(options)) for claim in spec.components}
         states = {claim: _state(rows[claim], len(options)) for claim in spec.components}
         status = _criterion_state(list(states.values()), spec.mandatory)
         quote, reason = _representative(rows, states, status, options)

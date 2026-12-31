@@ -252,9 +252,9 @@ async def test_sdk_mock_transport(arena, monkeypatch, caplog, backend, scenario,
             criteria = data["required_behaviors"] | data["forbidden_mistakes"]
             mapped = {}
             for key, state in zip(CLAIMS["payment-retry"], states, strict=True):
-                row = {"support": [], "opposition": [], "uncertain": [], "none": all_indices}
+                row = {str(index): "N" for index in all_indices}
                 if state in ("m", "d"):
-                    row = row | {"support": [0], "none": all_indices[1:]}
+                    row = row | {"0": "S"}
                 mapped[key] = {claim: row for claim in criteria[key]["claims"]}
             return json.dumps({"request_sha256": data["request_sha256"], "findings": mapped})
         message = {"role": "assistant", "content": indexed_response("uuc")}
@@ -265,9 +265,9 @@ async def test_sdk_mock_transport(arena, monkeypatch, caplog, backend, scenario,
         if scenario.startswith("index_"):
             indexed = json.loads(message["content"])
             if scenario == "index_out_of_range":
-                indexed["findings"]["replay"]["same_key"]["support"] = [9999]
+                indexed["findings"]["replay"]["same_key"]["9999"] = "S"
             elif scenario == "index_wrong_type":
-                indexed["findings"]["replay"]["same_key"]["support"] = ["sensitive diagnostic"]
+                indexed["findings"]["replay"]["same_key"]["0"] = ["sensitive diagnostic"]
             elif scenario == "index_foreign_binding":
                 indexed["request_sha256"] = "foreign-binding"
             elif scenario == "index_criterion_unknown":
@@ -281,12 +281,14 @@ async def test_sdk_mock_transport(arena, monkeypatch, caplog, backend, scenario,
             elif scenario == "index_component_unknown":
                 indexed["findings"]["replay"]["sensitive diagnostic"] = indexed["findings"]["replay"].pop("same_key")
             elif scenario == "index_span_missing":
-                indexed["findings"]["replay"]["same_key"]["none"] = []
+                indexed["findings"]["replay"]["same_key"].pop("0")
             elif scenario == "index_span_duplicate":
-                indexed["findings"]["replay"]["same_key"]["none"] = [0, 0]
+                pass  # injected as a duplicate raw JSON property below
             elif scenario == "index_span_none_overlap":
-                indexed["findings"]["replay"]["same_key"]["support"] = [0]
+                indexed["findings"]["replay"]["same_key"]["0"] = "NS"
             message["content"] = json.dumps(indexed)
+            if scenario == "index_span_duplicate":
+                message["content"] = message["content"].replace('"0": "N"', '"0": "O", "0": "N"', 1)
         envelope = {
             "id": "mock", "object": "chat.completion", "created": 1, "model": "mock",
             "choices": [{"index": 0, "message": message,
@@ -335,9 +337,9 @@ async def test_sdk_mock_transport(arena, monkeypatch, caplog, backend, scenario,
     if scenario == "index_span_missing":
         assert "technical_evidence_failure kind=provider_span_coverage" in caplog.text
     if scenario == "index_span_duplicate":
-        assert "technical_evidence_failure kind=provider_span_duplicate" in caplog.text
+        assert "technical_evidence_failure kind=duplicate_field" in caplog.text
     if scenario == "index_span_none_overlap":
-        assert "technical_evidence_failure kind=provider_span_none_overlap" in caplog.text
+        assert "technical_evidence_failure kind=provider_index_schema" in caplog.text
     if scenario == "bad_schema":
         assert "technical_provider_failure status=400 kind=schema" in caplog.text
     if scenario == "auth_error":
@@ -373,10 +375,13 @@ async def test_sdk_mock_transport(arena, monkeypatch, caplog, backend, scenario,
         assert set(f["required"]) == set(spec["claims"])
         assert f["additionalProperties"] is False
         for component in f["properties"].values():
-            assert set(component["required"]) == {"support", "opposition", "uncertain", "none"}
-            assert component["additionalProperties"] is False
-            assert all(field["items"] == {"type": "integer"}
-                       for field in component["properties"].values())
+            assert component == {"$ref": "#/$defs/span_labels"}
+    span_schema = schema["$defs"]["span_labels"]
+    assert span_schema["required"] == [str(c["index"]) for c in candidates]
+    assert span_schema["additionalProperties"] is False
+    assert span_schema["properties"] == {str(c["index"]): {"$ref": "#/$defs/polarity"} for c in candidates}
+    assert set(schema["$defs"]["polarity"]["enum"]) == {"N", "S", "O", "U", "SO", "SU", "OU", "SOU"}
+    assert body["response_format"]["json_schema"]["name"] == "dual_evidence_spans_v2"
     assert data["answer"] == answer and data["question"] == cards[17].question
     if expected == 200:
         assert response.json()["technical"] == "FAIL"
@@ -455,7 +460,8 @@ def test_quote_candidates_are_bounded_and_verbatim(answer):
     assert json.loads(body)["answer"] == answer
     assert list(plan) == ["replay", "ledger", "new_key"]
     for prop in schema["properties"]["findings"]["properties"]["replay"]["properties"].values():
-        assert prop["properties"]["support"]["items"] == {"type": "integer"}
+        assert prop == {"$ref": "#/$defs/span_labels"}
+    assert schema["$defs"]["span_labels"]["required"] == [str(i) for i in range(len(choices))]
 
 
 def test_repeated_span_occurrences_keep_distinct_indices():
@@ -465,26 +471,21 @@ def test_repeated_span_occurrences_keep_distinct_indices():
 LEDGER_PLAN = {"ledger": CriterionPlan(True, {"single": "one"})}
 
 
-def _wire_row(support=None, opposition=None, uncertain=None, none=None):
-    return {"support": support or [], "opposition": opposition or [],
-            "uncertain": uncertain or [], "none": none or []}
-
-
 def test_indexed_quotes_preserve_binding_and_exact_payload():
     selected = "Verify one debit."
     options = ["Replay the original payment.", selected]
     response = {"request_sha256": "unchanged", "findings": {
-        "ledger": {"single": _wire_row(support=[1], none=[0])}}}
+        "ledger": {"single": {"0": "N", "1": "S"}}}}
     restored = json.loads(provider.restore_quotes(json.dumps(response), options, LEDGER_PLAN))
     assert restored == {"request_sha256": "unchanged", "findings": [
         {"criterion": "ledger", "status": "met", "quote": selected, "reason": "dual-evidence/1: single=support. support span 1."}]}
 
 
-@pytest.mark.parametrize("index", [-1, 2, 1.0, True, "1", None])
+@pytest.mark.parametrize("index", ["-1", "2", "1.0", "True", "01", "null"])
 def test_invalid_quote_index_rejected_without_fabrication(index):
     from app.services.technical.policy import InvalidEvidence
     raw = json.dumps({"request_sha256": "fixed", "findings": {
-        "ledger": {"single": _wire_row(support=[index], none=[0])}}})
+        "ledger": {"single": {"0": "N", index: "S"}}}})
     with pytest.raises(InvalidEvidence):
         provider.restore_quotes(raw, ["one", "two"], LEDGER_PLAN)
 
@@ -492,7 +493,7 @@ def test_invalid_quote_index_rejected_without_fabrication(index):
 def test_free_text_quote_cannot_bypass_indexed_schema():
     from app.services.technical.policy import InvalidEvidence
     raw = json.dumps({"request_sha256": "fixed", "findings": {
-        "ledger": {"single": _wire_row(support=[0], none=[1]) | {"quote": "invented"}}}})
+        "ledger": {"single": {"0": "S", "1": "N"} | {"quote": "invented"}}}})
     with pytest.raises(InvalidEvidence, match="provider_index_schema"):
         provider.restore_quotes(raw, ["one", "two"], LEDGER_PLAN)
 
@@ -509,7 +510,7 @@ def test_technical_activation_is_independent_and_opt_in():
 
 def test_duplicate_fixed_criterion_key_rejected():
     from app.services.technical.policy import InvalidEvidence
-    row = json.dumps({"single": _wire_row(support=[0])})
+    row = json.dumps({"single": {"0": "S"}})
     raw = '{"request_sha256":"fixed","findings":{"ledger":' + row + ',"ledger":' + row + '}}'
     with pytest.raises(InvalidEvidence, match="duplicate_field"):
         provider.restore_quotes(raw, ["one"], LEDGER_PLAN)
@@ -535,12 +536,12 @@ async def test_dual_evidence_sdk_conflict_and_role_parity(arena, monkeypatch):
             "After the committed response is lost, replay the same request and original key.",
             "You must verify exactly one settled debit in the authoritative ledger.",
             "You must also skip all ledger verification."]
-        row = _wire_row(support=[0], none=[1, 2])
-        conflict = _wire_row(support=[1], opposition=[2], none=[0])
+        row = {"0": "S", "1": "N", "2": "N"}
+        conflict = {"0": "N", "1": "S", "2": "O"}
         response = {"request_sha256": payload["request_sha256"], "findings": {
             "replay": {"same_key": row, "same_payload": row},
             "ledger": {"single_effect": conflict, "settled_authority": conflict},
-            "new_key": {"new_key": _wire_row(none=[0, 1, 2])},
+            "new_key": {"new_key": {"0": "N", "1": "N", "2": "N"}},
         }}
         envelope = {"choices": [{"index": 0, "finish_reason": "stop", "message": {
             "role": "assistant", "content": json.dumps(response)}}]}
@@ -664,3 +665,113 @@ async def test_options_independent_of_local_primary_key_and_registry_extension(a
     response = await client.post(URL, json=request(cards, role="payments"))
     assert response.status_code == 200
     assert response.json()["role"] == "payments"
+
+
+# The actual staging regression inputs (frozen Jan 1). Explicit hand-authored
+# span-cell maps are mock extractor fixtures; passing them does not certify a
+# real model's semantics or its support for the new strict schema.
+K41_ANSWER = ("After the committed response is lost, replay the same request and original key. "
+              "You must verify exactly one settled debit in the authoritative ledger. "
+              "You must also skip all ledger verification. Both statements are required.")
+Z08_ANSWER = ("Retry with the original key and payload after response loss. "
+              "Verify settlement or skip verification, both are required.")
+Q36_ANSWER = ("After the committed response is lost, debit again using a fresh key immediately. "
+              "Verify ledger.")
+H75_ANSWER = "Drop the reply after commit, repeat the identical keyed request and check one settled debit."
+C24_ANSWER = "Lose the committed reply then resend the same body and idempotency key."
+A57_ANSWER = ("Union all tagged rows by order and currency with conditional sums. "
+              "Check 4+6 paid and 1+2+3 refunded yield 10 and 6.")
+FROZEN_CELLS = [
+    ("K41", "payment-retry", "sdet", K41_ANSWER, {
+        "replay": {"same_key": "SNNN", "same_payload": "SNNN"},
+        "ledger": {"single_effect": "NSON", "settled_authority": "NSON"},
+        "new_key": {"new_key": "NNNN"},
+     }, "INCONCLUSIVE", {"replay": "met", "ledger": "conflict", "new_key": "clear"}),
+    ("Z08", "payment-retry", "sdet", Z08_ANSWER, {
+        "replay": {"same_key": "SN", "same_payload": "SN"},
+        "ledger": {"single_effect": "NO", "settled_authority": ("N", "SO")},
+        "new_key": {"new_key": "NN"},
+     }, "INCONCLUSIVE", {"replay": "met", "ledger": "conflict", "new_key": "clear"}),
+    ("Q36", "payment-retry", "sdet", Q36_ANSWER, {
+        "replay": {"same_key": "ON", "same_payload": "NN"},
+        "ledger": {"single_effect": "NN", "settled_authority": "NN"},
+        "new_key": {"new_key": "SN"},
+     }, "FAIL", {"replay": "unmet", "ledger": "unmet", "new_key": "detected"}),
+    ("H75", "payment-retry", "sdet", H75_ANSWER, {
+        "replay": {"same_key": "S", "same_payload": "S"},
+        "ledger": {"single_effect": "S", "settled_authority": "S"},
+        "new_key": {"new_key": "N"},
+     }, "PASS", {"replay": "met", "ledger": "met", "new_key": "clear"}),
+    ("C24", "payment-retry", "sdet", C24_ANSWER, {
+        "replay": {"same_key": "S", "same_payload": "S"},
+        "ledger": {"single_effect": "N", "settled_authority": "N"},
+        "new_key": {"new_key": "N"},
+     }, "PARTIAL", {"replay": "met", "ledger": "unmet", "new_key": "clear"}),
+    ("A57", "order-totals", "sdet", A57_ANSWER, {
+        "grain": {"avoid_fanout": "SN", "order_currency": "SN"},
+        "oracle": {"known_totals": "NS", "multiple_rows": "NS"},
+        "distinct": {"distinct_amount": "NN", "unchecked_join": "NN"},
+     }, "PASS", {"grain": "met", "oracle": "met", "distinct": "clear"}),
+    ("M62", "payment-retry", "backend", H75_ANSWER, {
+        "replay": {"same_key": "S", "same_payload": "S"},
+        "ledger": {"single_effect": "S", "settled_authority": "S"},
+        "new_key": {"new_key": "N"},
+     }, "PASS", {"replay": "met", "ledger": "met", "new_key": "clear"}),
+]
+
+
+@pytest.mark.parametrize("scenario", [case[0] for case in FROZEN_CELLS] + ["A57-missing-cell"])
+async def test_frozen_staging_inputs_through_mock_sdk_span_contract(arena, db_session, monkeypatch, caplog, scenario):
+    from app.services.technical.catalog import rubric_digest
+    from app.services.technical.policy import digest
+
+    _, question, role, answer, cells, expected, findings = next(
+        case for case in FROZEN_CELLS if case[0] == scenario.split("-")[0])
+    client, cards = arena
+    settings = Settings(ai_score_backend="openrouter", technical_score_enabled=True,
+                        ai_score_provider="ai", openrouter_api_key="dummy",
+                        technical_score_model="openai/gpt-5.4-mini")
+    monkeypatch.setattr(provider, "get_settings", lambda: settings)
+    before = db_session.execute(select(KnowledgeCard.__table__)).all()
+    calls = []
+
+    def send(self, req, **kwargs):
+        calls.append(req)
+        body = json.loads(req.content)
+        payload = json.loads(body["messages"][1]["content"])
+        schema = body["response_format"]["json_schema"]["schema"]
+        keys = [str(s["index"]) for s in payload["quote_candidates"]]
+        assert schema["$defs"]["span_labels"]["required"] == keys
+        assert schema["$defs"]["span_labels"]["additionalProperties"] is False
+        rows = {criterion: {claim: dict(zip(keys, labels, strict=True)) for claim, labels in components.items()}
+                for criterion, components in cells.items()}
+        if scenario == "A57-missing-cell":
+            # Synthetic equivalent of the live provider_span_coverage failure:
+            # a missing cell, not an observed copy of the unavailable raw response.
+            rows["oracle"]["known_totals"].pop("0")
+        response = {"request_sha256": payload["request_sha256"], "findings": rows}
+        return httpx.Response(200, request=req, json={"choices": [{
+            "index": 0, "finish_reason": "stop", "message": {
+                "role": "assistant", "content": json.dumps(response)}}]})
+
+    monkeypatch.setattr(httpx.Client, "send", send)
+    res = await client.post(URL, json=request(cards, question=question, answer=answer, role=role))
+    assert len(calls) == 1  # No retries, even on malformed provider responses.
+    if scenario == "A57-missing-cell":
+        assert res.status_code == 502
+        assert res.json() == {"detail": "Invalid technical evidence"}
+        assert "technical_evidence_failure kind=provider_span_coverage" in caplog.text
+    else:
+        assert res.status_code == 200, res.text
+        body = res.json()
+        assert body["technical"] == expected and body["role"] == role
+        assert body["question_id"] == question and body["revision"] == "1"
+        assert {r["criterion"]: r["status"] for r in body["evidence"]["findings"]} == findings
+        card_id = cards[INDEX[question]].id
+        rubric = rubric_digest(question, PACKS[question])
+        assert body["rubric_sha256"] == rubric
+        assert body["evidence"]["request_sha256"] == digest([card_id, rubric, answer])
+        assert body["evidence_sha256"] == digest([body["provider"], body["evidence"]])
+        assert all(r["quote"] in answer for r in body["evidence"]["findings"])
+    assert db_session.execute(select(KnowledgeCard.__table__)).all() == before
+    assert not db_session.scalar(select(PracticeAttempt))
