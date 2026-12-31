@@ -17,6 +17,7 @@ from pathlib import Path
 import secrets
 import sys
 import tempfile
+from collections import Counter
 from datetime import datetime, timezone
 
 ROOT=Path(__file__).resolve().parents[1]
@@ -27,6 +28,23 @@ VERDICTS={"PASS","PARTIAL","FAIL","INCONCLUSIVE"}
 def require(ok, label):
     if not ok:
         raise RuntimeError(label)
+
+def validate_packet(packet):
+    cases=packet["cases"]
+    require(type(cases) is list and len(cases)==20,"exact 20-case manifest required")
+    ids={x["id"] for x in cases}
+    require(ids=={"K41","A57",*(f"HB{i:02d}" for i in range(1,19))},"required case manifest")
+    by_id={x["id"]:x for x in cases}
+    require([x["id"] for x in cases[:2]]==["K41","A57"],"regression order")
+    require(by_id["K41"]["expected"]=="INCONCLUSIVE" and by_id["A57"]["expected"]=="PASS",
+            "regression gold")
+    holdout=[x for x in cases if x["id"].startswith("HB")]
+    require(Counter(x["expected"] for x in holdout)=={"PASS":9,"FAIL":6,"PARTIAL":2,"INCONCLUSIVE":1},
+            "required holdout coverage")
+    require({x["role"] for x in holdout}=={"general","sdet","backend"} and
+            {x["seed_file"] for x in holdout}==FILES,"required role/seed slices")
+    require(len({x["answer"] for x in cases})==20,"distinct answers")
+    return cases
 
 def packet_from_environment():
     require(sys.argv[1:]==["--execute-isolated"],"explicit operator invocation required")
@@ -42,8 +60,7 @@ def packet_from_environment():
     require(len(raw)<=100000,"decoded packet too large")
     require(hashlib.sha256(raw.encode()).hexdigest()==os.environ.get("SKILLLOOP_EVAL_PACKET_SHA256"),"packet binding")
     packet=json.loads(raw)
-    require(len(packet["cases"])<=20 and len(packet["cases"])>=1,"bounded cases")
-    require(len({x["id"] for x in packet["cases"]})==len(packet["cases"]),"unique cases")
+    validate_packet(packet)
     deadline=datetime.fromisoformat(packet["deadline_utc"]).astimezone(timezone.utc)
     require(datetime.now(timezone.utc)<deadline,"expired authorization")
     require(bool(os.environ.get("OPENROUTER_API_KEY")),"dedicated capped key required")
@@ -147,7 +164,7 @@ async def run(packet,deadline, path):
                    planned=len(packet["cases"]),exact=exact,positive=positive,retained=retained,
                    counterproof_calls=sum("counterproof" in x["response"] for x in results),
                    db_unchanged=True,stopped=stop,
-                   passed=stop is None and len(results)==len(packet["cases"]) and retained>=positive-1 and exact>=len(results)*0.8)
+                   passed=stop is None and len(results)==20 and positive==9 and retained>=8 and exact>=16)
         print("LIVE_EVAL_FINAL "+json.dumps(final,separators=(",",":")),flush=True)
         return final["passed"]
 
