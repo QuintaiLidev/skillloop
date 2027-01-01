@@ -1,0 +1,192 @@
+[
+  {
+    "title": "Customers request a shortcut but abandon a workflow",
+    "category": "real_business_case",
+    "difficulty": "medium",
+    "question_type": "subjective",
+    "core_knowledge": "discovery, user-research",
+    "question": "Ten interviewed customers ask for a one-click reorder button. Analytics show many people abandon checkout after reviewing shipping cost. Before committing to implementation, how identify the unmet need and test a solution?",
+    "reference_answer": "Separate requested feature from underlying problem, segment users and combine observed checkout behavior with targeted non-leading interviews. Test competing low-cost prototypes or messaging changes against a defined checkout completion metric and guardrails before committing.",
+    "scoring_rules": {},
+    "tags": [
+      "career",
+      "layer-product-manager",
+      "pack-v1",
+      "rubric:pm-discovery-behavior@1",
+      "discovery",
+      "user-research"
+    ],
+    "source_reference": "career-product-manager-v1"
+  },
+  {
+    "title": "Three roadmap requests exceed delivery capacity",
+    "category": "real_business_case",
+    "difficulty": "medium",
+    "question_type": "subjective",
+    "core_knowledge": "prioritization, roadmap",
+    "question": "Three requests compete for one sprint: accessibility corrections required by an agreed compliance deadline, a frequently requested convenience feature, and a speculative acquisition experiment. Two cannot fit together. Make a defensible prioritization recommendation.",
+    "reference_answer": "Treat fixed compliance/acceptance constraints as gates rather than arbitrary score; secure scope for mandatory corrections and document verified capacity. Rank remaining items by evidence, impact, uncertainty and effort; state trade-offs and communicate deferred checkpoints.",
+    "scoring_rules": {},
+    "tags": [
+      "career",
+      "layer-product-manager",
+      "pack-v1",
+      "rubric:pm-priority-constraint@1",
+      "prioritization",
+      "roadmap"
+    ],
+    "source_reference": "career-product-manager-v1"
+  },
+  {
+    "title": "Signup growth does not mean activation growth",
+    "category": "real_business_case",
+    "difficulty": "medium",
+    "question_type": "subjective",
+    "core_knowledge": "metrics, activation",
+    "question": "A campaign increases signups from 1000 to 1600 per week. Users reaching the product's meaningful first action within 7 days rise from 400 to 480. Leadership says the onboarding redesign improved activation. How would you interpret and investigate?",
+    "reference_answer": "Activation rate decreased from 40% to 30% despite count rise. Align cohort maturity, event definition and denominator; segment traffic sources and compare matched/control cohort to separate acquisition mix from onboarding effect. Monitor meaningful activation plus guardrails.",
+    "scoring_rules": {},
+    "tags": [
+      "career",
+      "layer-product-manager",
+      "pack-v1",
+      "rubric:pm-metric-definition@1",
+      "metrics",
+      "activation"
+    ],
+    "source_reference": "career-product-manager-v1"
+  },
+  {
+    "title": "A promotion grows orders but hurts retention",
+    "category": "real_business_case",
+    "difficulty": "hard",
+    "question_type": "subjective",
+    "core_knowledge": "experimentation, guardrails",
+    "question": "A coupon experiment yields 12% more first orders but raises refund requests and lowers 30-day repeat purchase. The stated objective is sustainable customer value, not one-time volume. What decision framework would you use?",
+    "reference_answer": "Predefine decision around repeat purchase/value over the stated horizon and guardrails for refunds/margin/customer experience; validate experiment quality and cohorts, estimate tradeoff including uncertainty, stop or iterate if guardrails breach rather than declaring victory on first orders.",
+    "scoring_rules": {},
+    "tags": [
+      "career",
+      "layer-product-manager",
+      "pack-v1",
+      "rubric:pm-long-term-guardrail@1",
+      "experimentation",
+      "guardrails"
+    ],
+    "source_reference": "career-product-manager-v1"
+  },
+  {
+    "title": "Loud feedback may not represent users",
+    "category": "project_explanation",
+    "difficulty": "medium",
+    "question_type": "subjective",
+    "core_knowledge": "research, segmentation",
+    "question": "An online community dominated by advanced users demands a redesign of a beginner feature. A PM has 30 interview slots and needs information about both novice and advanced users. Design the sampling and analysis approach.",
+    "reference_answer": "Recruit purposeful strata including novices, advanced users, recent churners where relevant and non-community users; observe recent workflows with neutral questions. Analyze within segments, compare with usage/support evidence, communicate sample limitations rather than claiming statistical prevalence.",
+    "scoring_rules": {},
+    "tags": [
+      "career",
+      "layer-product-manager",
+      "pack-v1",
+      "rubric:pm-qualitative-sampling@1",
+      "research",
+      "segmentation"
+    ],
+    "source_reference": "career-product-manager-v1"
+  },
+  {
+    "title": "A request asks for a large dashboard before proving use",
+    "category": "project_explanation",
+    "difficulty": "medium",
+    "question_type": "subjective",
+    "core_knowledge": "mvp, validation",
+    "question": "A sponsor asks for an expensive analytics dashboard. Their stated weekly problem is knowing which five accounts require attention. How design a minimal version and decide whether to invest in dashboard development?",
+    "reference_answer": "Define the decision/outcome and freshness requirement. Deliver a manual or lightweight trusted prioritized report to a small pilot, measure actionable/account review time and errors, collect feedback/guardrails, and set an explicit threshold before expanding.",
+    "scoring_rules": {},
+    "tags": [
+      "career",
+      "layer-product-manager",
+      "pack-v1",
+      "rubric:pm-problem-mvp@1",
+      "mvp",
+      "validation"
+    ],
+    "source_reference": "career-product-manager-v1"
+  },
+  {
+    "title": "A pilot works only for one customer segment",
+    "category": "real_business_case",
+    "difficulty": "medium",
+    "question_type": "subjective",
+    "core_knowledge": "go-to-market, rollout",
+    "question": "A feature pilot with large organizations meets its goal, but small teams report setup complexity and have low usage. Sales asks for a full launch to all customers next month. What rollout plan would you recommend?",
+    "reference_answer": "Separate segments and their jobs; verify evidence/representativeness, define eligibility/readiness for segment where validated, keep small-team launch limited while reducing setup friction and revalidating outcome. Align stakeholders on transparent launch criteria and guardrails.",
+    "scoring_rules": {},
+    "tags": [
+      "career",
+      "layer-product-manager",
+      "pack-v1",
+      "rubric:pm-launch-segment@1",
+      "go-to-market",
+      "rollout"
+    ],
+    "source_reference": "career-product-manager-v1"
+  },
+  {
+    "title": "Sales and support want opposite scope choices",
+    "category": "project_explanation",
+    "difficulty": "medium",
+    "question_type": "subjective",
+    "core_knowledge": "stakeholders, communication",
+    "question": "Sales wants to ship a promising feature before a customer meeting; support says the current feature confuses users and increases tickets. There is no verified impact estimate or existing mandatory deadline. What should PM do?",
+    "reference_answer": "Clarify stakeholder objectives; gather behavioral/ticket and customer evidence, estimate options, choose small controlled demo/limited pilot or defer based on risk, establish accountable decision and transparent scope/criteria instead of false promises.",
+    "scoring_rules": {},
+    "tags": [
+      "career",
+      "layer-product-manager",
+      "pack-v1",
+      "rubric:pm-stakeholder-disagreement@1",
+      "stakeholders",
+      "communication"
+    ],
+    "source_reference": "career-product-manager-v1"
+  },
+  {
+    "title": "A visually appealing redesign excludes some users",
+    "category": "real_business_case",
+    "difficulty": "medium",
+    "question_type": "subjective",
+    "core_knowledge": "accessibility, inclusion",
+    "question": "A redesign has enthusiastic average satisfaction ratings, but keyboard-only users cannot complete its main workflow. The release acceptance criteria require that workflow to be keyboard accessible. What PM decision and evidence are appropriate?",
+    "reference_answer": "Treat inaccessible main flow as acceptance failure; prioritize remediation or retain accessible alternative until verified. Test end-to-end keyboard navigation/focus and task completion with representative users plus appropriate accessibility audit; communicate release gate and measure disaggregated outcomes.",
+    "scoring_rules": {},
+    "tags": [
+      "career",
+      "layer-product-manager",
+      "pack-v1",
+      "rubric:pm-accessibility-success@1",
+      "accessibility",
+      "inclusion"
+    ],
+    "source_reference": "career-product-manager-v1"
+  },
+  {
+    "title": "A broken feature needs a customer update",
+    "category": "real_business_case",
+    "difficulty": "medium",
+    "question_type": "subjective",
+    "core_knowledge": "incident, trust",
+    "question": "A released scheduling feature displays an incorrect availability status for some users. Engineering confirms the defect but has not yet confirmed root cause or repair time. Support asks for a customer-facing status plan. How would PM prepare it?",
+    "reference_answer": "State confirmed impact, affected scope known/unknown, safe workaround or pause if validated, avoid unconfirmed cause/ETA, coordinate engineering/support owners, set next update and evidence for declaring restored; protect sensitive data.",
+    "scoring_rules": {},
+    "tags": [
+      "career",
+      "layer-product-manager",
+      "pack-v1",
+      "rubric:pm-incident-communication@1",
+      "incident",
+      "trust"
+    ],
+    "source_reference": "career-product-manager-v1"
+  }
+]

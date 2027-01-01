@@ -90,8 +90,19 @@ def serve_fixture(port: int, directory: Path, enabled: bool, counterproof: bool 
                 COUNTER_VETO: ("met", "met", "clear"),
                 COUNTER_UNAVAILABLE: ("met", "met", "clear"),
             }
-            statuses = authored[answer]
-            criteria = ["replay", "ledger", "new_key"]
+            cases_path = ROOT / "scoring_eval/career_pack_holdouts_v2.json"
+            if cases_path.exists() and answer not in authored:
+                fixtures = json.loads(cases_path.read_text())
+                matches = [case for case in fixtures if case["answer"] == answer]
+                if len(matches) != 1:
+                    raise AssertionError("Unexpected authored career fixture")
+                statuses = {"PASS": ("met","met","clear"), "PARTIAL": ("met","unmet","clear"),
+                            "FAIL": ("unmet","unmet","detected")}[matches[0]["expected"]]
+                criteria = ["m1","m2","risk"]
+                assert set(request["mandatory"]) == {"m1","m2"} and set(request["critical"]) == {"risk"}
+            else:
+                statuses = authored[answer]
+                criteria = ["replay", "ledger", "new_key"]
             return json.dumps({"request_sha256": request["request_sha256"], "findings": [
                 {"criterion": key, "status": status, "quote": answer,
                  "reason": f"Controlled {key}: <img src=x onerror=alert(1)>"}

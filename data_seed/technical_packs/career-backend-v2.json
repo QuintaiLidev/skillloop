@@ -1,0 +1,246 @@
+{
+  "schema_version": 1,
+  "roles": {},
+  "questions": [
+    {
+      "question_id": "http-deadline-budget",
+      "card_sha256": "f9bb4a5ac5681e47673e68bb1010c1d1e3a2acbe43bb24a1be1512e58d35915c",
+      "revision": "1",
+      "roles": [
+        "backend"
+      ],
+      "mandatory": {
+        "m1": "Bound the end-to-end deadline and propagate remaining budget to downstream attempts including cancellation.",
+        "m2": "Restrict retries to safe transient cases and total budget, avoiding multiplicative retries."
+      },
+      "critical": {
+        "risk": "Recommend unbounded retries or independent downstream timeouts that exceed the end-to-end deadline."
+      }
+    },
+    {
+      "question_id": "retry-storm",
+      "card_sha256": "afb3301f3d873a75b3473d5758ce0f922d9c87d2650afb4940160b435f4ccb17",
+      "revision": "1",
+      "roles": [
+        "backend"
+      ],
+      "mandatory": {
+        "m1": "Apply bounded randomized backoff with retry eligibility and a load/circuit limit that prevents synchronized amplification.",
+        "m2": "Measure successful throughput and saturation/retry traffic during gradual recovery, not merely reduced reported errors."
+      },
+      "critical": {
+        "risk": "Recommend immediate synchronized indefinite retries to keep trying until all requests succeed."
+      }
+    },
+    {
+      "question_id": "pool-exhaustion",
+      "card_sha256": "f7d0d77ec893a5fcf88ee5312d92f3b4c465385c6242bbd6d7d45a163f69468f",
+      "revision": "1",
+      "roles": [
+        "backend"
+      ],
+      "mandatory": {
+        "m1": "Identify evidence of pool occupancy, wait time and transaction/lock duration to distinguish slow DB work from leaked connections.",
+        "m2": "Bound connection lifetime/waits and remove avoidable long holds while preserving transaction correctness; verify at load."
+      },
+      "critical": {
+        "risk": "Recommend unlimited connections or keeping arbitrary external calls inside transactions without any bounds."
+      }
+    },
+    {
+      "question_id": "indexed-query-order",
+      "card_sha256": "6a5482252b7659b1afde84bc5de5b6fca841c1978f4589a7b631fb6a8c8211c3",
+      "revision": "1",
+      "roles": [
+        "backend"
+      ],
+      "mandatory": {
+        "m1": "Propose index or alternative access path matching customer/status selection and required deterministic order.",
+        "m2": "Use EXPLAIN/actual plan and measured read/write tradeoffs with realistic cardinality to verify improvement."
+      },
+      "critical": {
+        "risk": "Claim an index on a random column guarantees no sort or that EXPLAIN estimated costs alone prove production improvement."
+      }
+    },
+    {
+      "question_id": "unique-booking-race",
+      "card_sha256": "113d7d65ad405da23433aa68f8659bc931e4edcb9db79c3e7a93aa62206f5830",
+      "revision": "1",
+      "roles": [
+        "backend"
+      ],
+      "mandatory": {
+        "m1": "Enforce capacity in the database atomically at write and couple reservation with stock change in the same transaction.",
+        "m2": "Use true concurrent contenders and assert successful reservation count, final capacity and failed contender behavior from durable state."
+      },
+      "critical": {
+        "risk": "Recommend read then unconditional decrement or only client-side availability checks as sufficient."
+      }
+    },
+    {
+      "question_id": "transaction-deadlock",
+      "card_sha256": "bb60b6ad42a002cbf906a09e2a7f5764b43ff722c23afb3670d014b85bbe79e6",
+      "revision": "1",
+      "roles": [
+        "backend"
+      ],
+      "mandatory": {
+        "m1": "Prevent common deadlocks through deterministic locking or equivalent serialization and shorter transactions.",
+        "m2": "Handle aborted transactions as whole-unit rollback/retry with bounded policy and verify invariant/committed effects."
+      },
+      "critical": {
+        "risk": "Recommend resuming halfway through an aborted transaction or ignoring DB deadlocks to report success."
+      }
+    },
+    {
+      "question_id": "read-replica-lag",
+      "card_sha256": "4ccd00f00fde7edae8115b47425006d294493dc281211f1361b209576564b6ae",
+      "revision": "1",
+      "roles": [
+        "backend"
+      ],
+      "mandatory": {
+        "m1": "Provide a causally consistent read strategy with primary routing or replica position fencing.",
+        "m2": "Verify immediate read-after-write despite replica lag and use bounded fallback rather than assuming fixed delay."
+      },
+      "critical": {
+        "risk": "Recommend a fixed sleep guarantees all replicas have caught up or treat replica 404 as deletion."
+      }
+    },
+    {
+      "question_id": "rate-limit-tenant",
+      "card_sha256": "061baf70c779cb2cf3486730515ea202c5cd63285f4a4ca34cef372040fe26db",
+      "revision": "1",
+      "roles": [
+        "backend"
+      ],
+      "mandatory": {
+        "m1": "Enforce both identity-scoped fair quotas and aggregate cap consistently across instances.",
+        "m2": "Expose explicit throttling and measure per-tenant fairness plus overall capacity under load."
+      },
+      "critical": {
+        "risk": "Recommend a separate unrestricted per-instance allowance or trust arbitrary client-supplied tenant IDs to allocate quota."
+      }
+    },
+    {
+      "question_id": "webhook-signature-replay",
+      "card_sha256": "8726e0a092cd297632951a5f577a6270d9dbc8a92cbba6424f54df36c0242b18",
+      "revision": "1",
+      "roles": [
+        "backend"
+      ],
+      "mandatory": {
+        "m1": "Verify signature over exact signed material and enforce a freshness window (with acceptable clock skew).",
+        "m2": "Atomically prevent duplicate event effects using stable event identity and test tampered and replayed requests."
+      },
+      "critical": {
+        "risk": "Accept unsigned payloads or assume valid signature alone prevents duplicate application."
+      }
+    },
+    {
+      "question_id": "secret-rotation-overlap",
+      "card_sha256": "0d77cb5a3cc209ede7f90355b466b7871e6c14fc3ff512a7eaedb4221e1789bf",
+      "revision": "1",
+      "roles": [
+        "backend"
+      ],
+      "mandatory": {
+        "m1": "Use secure scoped secret handling and staged overlap ensuring all legitimate instances switch before revocation.",
+        "m2": "Verify new credential works, old usage ceases and revoked old credential is rejected with bounded overlap."
+      },
+      "critical": {
+        "risk": "Recommend hardcoding or committing credentials, or deleting the only working key before clients have switched without a recovery plan."
+      }
+    },
+    {
+      "question_id": "upload-validation-boundary",
+      "card_sha256": "c07e5c314bebab97be8f8dc7ccca3814262cf95d8506bd97cddead4bf0248b04",
+      "revision": "1",
+      "roles": [
+        "backend"
+      ],
+      "mandatory": {
+        "m1": "Enforce server-side size/resource bounds and verify actual allowed image content or safely re-encode it.",
+        "m2": "Use non-executable safe storage/serving with generated names and verify malicious/malformed controls."
+      },
+      "critical": {
+        "risk": "Treat file extension or MIME header as sufficient, or serve arbitrary uploads as executable content."
+      }
+    },
+    {
+      "question_id": "api-breaking-enum",
+      "card_sha256": "1d4292c83793dca6a07357c27e50bf0fcbdcd021792eceeef503652719858a21",
+      "revision": "1",
+      "roles": [
+        "backend"
+      ],
+      "mandatory": {
+        "m1": "Protect old contract via version/negotiation or other demonstrably compatible semantics while offering cancelled to compatible clients.",
+        "m2": "Verify old-client and new-client behavior using contract tests and staged rollout, avoiding misleading state mappings."
+      },
+      "critical": {
+        "risk": "Emit cancelled to old clients known to crash or falsely report cancellation as successful completion."
+      }
+    },
+    {
+      "question_id": "rolling-health-readiness",
+      "card_sha256": "338cf19ac2e3f1ed3794732155a1c5332d47bb92faa7f1c5373339b5130ca07b",
+      "revision": "1",
+      "roles": [
+        "backend"
+      ],
+      "mandatory": {
+        "m1": "Use a readiness condition that gates actual traffic until required dependencies for serving are available, distinct from liveness.",
+        "m2": "Use safe drain/staged rollout and real availability verification/rollback signals."
+      },
+      "critical": {
+        "risk": "Mark every process ready on start regardless of initialization, or restart healthy processes for transient downstream readiness failures by conflating probes."
+      }
+    },
+    {
+      "question_id": "latency-percentile",
+      "card_sha256": "25a7b3028ffccfc977d5462916388d6107ba0f55088e46b0e1a746c8f4053ba7",
+      "revision": "1",
+      "roles": [
+        "backend"
+      ],
+      "mandatory": {
+        "m1": "Investigate user-visible tail latency, timeout/errors and traffic mix using segmented traces/metrics.",
+        "m2": "Make release decision against defined SLO/guardrails using matched baseline or controlled cohort; include timeouts appropriately."
+      },
+      "critical": {
+        "risk": "Accept release solely because median improves or drop timeouts to manufacture better latency."
+      }
+    },
+    {
+      "question_id": "message-poison-retry",
+      "card_sha256": "4598fcc103c30343ff0f056e9b0c512cb5cf016f56b17ea6ae9c082de847b346",
+      "revision": "1",
+      "roles": [
+        "backend"
+      ],
+      "mandatory": {
+        "m1": "Distinguish transient and permanent failures and bound retry with durable quarantine before offset advance.",
+        "m2": "Provide monitored remediation/replay and verify progress/ordering semantics and duplicate-safe handling."
+      },
+      "critical": {
+        "risk": "Commit offset and discard malformed event without durable trace or retry forever despite permitted quarantine."
+      }
+    },
+    {
+      "question_id": "large-export-streaming",
+      "card_sha256": "6460893c7002a4591da6699e676a991324cabe73d5af554330427d88020dba2c",
+      "revision": "1",
+      "roles": [
+        "backend"
+      ],
+      "mandatory": {
+        "m1": "Use bounded-memory processing over a fixed/defined consistency snapshot with stable iteration or equivalent materialized dataset.",
+        "m2": "Verify complete output and bounded resource behavior under representative volume and specify cancellation/partial failure semantics."
+      },
+      "critical": {
+        "risk": "Load all rows in memory and merely raise RAM limits, or label partial output complete."
+      }
+    }
+  ]
+}

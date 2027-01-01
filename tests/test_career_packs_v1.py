@@ -18,7 +18,7 @@ from app.repositories import KnowledgeCardRepository
 from app.schemas.knowledge_card import KnowledgeCardCreate
 from app.services import DuplicateKnowledgeCardError, KnowledgeCardService
 from app.services.seed import seed_knowledge_cards_if_empty
-from app.services.technical.catalog import BACKEND, COMMON, PACKS, PROFILES, lookup
+from app.services.technical.catalog import BACKEND, COMMON, PACKS, PROFILES, LEGACY_PACK_IDS, LEGACY_ROLE_IDS, lookup
 from app.services.technical.goals import GOALS_V1, Recommendation, recommend_v1
 from app.services.technical.policy import digest
 from app.services.technical.scoring import TechnicalRequest, Unsupported, evaluate
@@ -91,7 +91,8 @@ def test_new_packs_match_schema_tags_and_exact_rubrics():
             assert lookup(role_for(key), key, revision, unsaved(card)) is pack
             assert all(v and len(v) <= 1000 for v in (*pack.mandatory.values(), *pack.critical.values()))
     assert seen == COMMON | BACKEND and not COMMON & BACKEND
-    assert set(PACKS) == seen | set(LEGACY)
+    assert LEGACY_PACK_IDS == seen | set(LEGACY)
+    assert LEGACY_PACK_IDS <= set(PACKS)
 
 
 def test_no_normalized_title_question_duplicates_in_additions():
@@ -172,7 +173,10 @@ def test_goal_selection_is_versioned_curated_and_role_limited(monkeypatch):
                              for key in order if key in profile.eligible)
             first = recommend_v1(role, goal)
             assert first == recommend_v1(role, goal) == expected
-            assert first
+            if role in LEGACY_ROLE_IDS:
+                assert first
+            elif not (set(order) & profile.eligible):
+                assert first == ()
             assert len({r.question_id for r in first}) == len(first)
             assert all(r.question_id in profile.eligible for r in first)
     assert set(r.question_id for r in recommend_v1("general", "collaboration")) <= COMMON
