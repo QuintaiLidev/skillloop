@@ -26,6 +26,13 @@ from app.services.exceptions import (
 
 
 def _is_card_identity_unique_constraint_error(exc: IntegrityError) -> bool:
+    # psycopg2 provides the actual SQLSTATE and constraint name, independent
+    # of the server's language. Never convert unrelated unique violations.
+    if getattr(exc.orig, "pgcode", None) == "23505":
+        return getattr(getattr(exc.orig, "diag", None), "constraint_name", None) in {
+            "uq_knowledge_cards_source_category_title",
+            "uq_knowledge_cards_category_title",
+        }
     message = str(exc.orig) if exc.orig is not None else str(exc)
     source_aware_constraint = (
         "UNIQUE constraint failed: "
@@ -70,7 +77,20 @@ class KnowledgeCardService:
             seen_identities.add(identity)
             self._ensure_unique_card_identity(item)
 
-        return [self._create_card_without_precheck(item) for item in items]
+        cards: list[KnowledgeCard] = []
+        with self.repository.bulk_transaction():
+            for item in items:
+                try:
+                    cards.append(self.repository.create_uncommitted(item))
+                except IntegrityError as exc:
+                    if _is_card_identity_unique_constraint_error(exc):
+                        raise DuplicateKnowledgeCardError(
+                            item.category,
+                            item.title,
+                            item.source_reference,
+                        ) from exc
+                    raise
+        return cards
 
     def _ensure_unique_card_identity(self, data: KnowledgeCardCreate) -> None:
         if self.repository.exists_by_source_category_and_title(
