@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import datetime
 
 from sqlalchemy import case, exists, func, or_, select
@@ -44,6 +46,23 @@ class KnowledgeCardRepository:
             self.session.rollback()
             raise
 
+        return card
+
+    @contextmanager
+    def bulk_transaction(self) -> Iterator[None]:
+        """Commit all flushed cards together or roll back the entire batch."""
+        try:
+            yield
+            self.session.commit()
+        except Exception:
+            self.session.rollback()
+            raise
+
+    def create_uncommitted(self, data: KnowledgeCardCreate) -> KnowledgeCard:
+        """Flush one card inside an active bulk transaction, without committing."""
+        card = KnowledgeCard(**data.model_dump())
+        self.session.add(card)
+        self.session.flush()
         return card
 
     def get_by_id(self, card_id: int) -> KnowledgeCard | None:

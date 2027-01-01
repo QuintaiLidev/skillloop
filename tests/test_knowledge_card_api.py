@@ -8,13 +8,15 @@ from unittest.mock import Mock
 
 import httpx
 import pytest
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_knowledge_card_service
 from app.core.config import get_settings
 from app.main import app, create_app
 from app.models import KnowledgeCard, PracticeAttempt
+from app.repositories import KnowledgeCardRepository
 from app.models.enums import (
     DifficultyLevel,
     KnowledgeCategory,
@@ -775,3 +777,54 @@ async def test_router_uses_service_dependency(client: httpx.AsyncClient) -> None
     assert response.status_code == 201
     assert response.json()["title"] == "Mocked service card"
     service.create_card.assert_called_once()
+
+
+async def test_bulk_late_database_failure_rolls_back_all_cards(
+    client: httpx.AsyncClient,
+    db_session: Session,
+) -> None:
+    await create_card(client, title="Preexisting card")
+    db_session.execute(text("""
+        CREATE TRIGGER reject_bulk_second BEFORE INSERT ON knowledge_cards
+        WHEN NEW.title = 'Second rejected card'
+        BEGIN SELECT RAISE(ABORT, 'synthetic second-row failure'); END
+    """))
+    db_session.commit()
+    with pytest.raises(IntegrityError, match="synthetic second-row failure"):
+        await client.post(
+            "/api/v1/cards/bulk",
+            json=[
+                card_payload(title="First valid card"),
+                card_payload(title="Second rejected card"),
+            ],
+        )
+    db_session.expire_all()
+    assert db_session.scalars(select(KnowledgeCard.title)).all() == ["Preexisting card"]
+    follow_up = await client.post(
+        "/api/v1/cards/bulk",
+        json=[card_payload(title="Retry after rollback"), card_payload(title="Second valid")],
+    )
+    assert follow_up.status_code == 201
+    assert follow_up.json()["created_count"] == 2
+
+
+async def test_bulk_late_unique_conflict_rolls_back_and_returns_409(
+    client: httpx.AsyncClient,
+    db_session: Session,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    await create_card(client, title="Race duplicate", source_reference="race-fixture")
+    # Deliberately simulate a stale preflight; the real unique constraint remains active.
+    monkeypatch.setattr(KnowledgeCardRepository, "exists_by_source_category_and_title",
+                        lambda *args, **kwargs: False)
+    response = await client.post(
+        "/api/v1/cards/bulk",
+        json=[
+            card_payload(title="First valid card", source_reference="race-fixture"),
+            card_payload(title="Race duplicate", source_reference="race-fixture"),
+        ],
+    )
+    assert response.status_code == 409
+    assert "Race duplicate" in response.json()["detail"]
+    db_session.expire_all()
+    assert db_session.scalars(select(KnowledgeCard.title)).all() == ["Race duplicate"]

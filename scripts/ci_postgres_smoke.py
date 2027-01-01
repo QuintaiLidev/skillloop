@@ -113,7 +113,7 @@ def request_json(
     port: int,
     path: str,
     expected_status: int = 200,
-    payload: dict[str, Any] | None = None,
+    payload: dict[str, Any] | list[dict[str, Any]] | None = None,
     *,
     authenticated: bool = True,
 ) -> dict[str, Any]:
@@ -221,13 +221,60 @@ def run_smoke(environ: Mapping[str, str]) -> None:
         require(attempt["attempt"].get("user_answer") == answer, "Attempt answer mismatch")
         require(attempt["card"].get("id") == card_id, "Returned card ID mismatch")
         print("PASS: authenticated HTTP create/read card and practice attempt")
+        # A real PostgreSQL trigger inserts a duplicate of the second row
+        # after service preflight and before the outer INSERT. PostgreSQL's
+        # named unique constraint must reject it and undo the entire batch.
+        trigger_program = """
+from sqlalchemy import text
+from app.db.session import engine
+with engine.begin() as connection:
+    assert tuple(connection.execute(text('SELECT current_database(), current_user')).one()) == ('skillloop_ci', 'skillloop_ci')
+    connection.execute(text('''
+        CREATE FUNCTION ci_bulk_collision() RETURNS trigger LANGUAGE plpgsql AS $ci$
+        BEGIN
+          IF NEW.title = 'ci-bulk-duplicate' AND pg_trigger_depth() = 1 THEN
+            INSERT INTO knowledge_cards (title, category, difficulty, question_type, core_knowledge,
+              question, reference_answer, scoring_rules, tags, source_reference, mastery_level,
+              consecutive_correct_count, total_error_count, is_active, created_at, updated_at)
+            VALUES (NEW.title, NEW.category, NEW.difficulty, NEW.question_type, NEW.core_knowledge,
+              NEW.question, NEW.reference_answer, NEW.scoring_rules, NEW.tags, NEW.source_reference,
+              NEW.mastery_level, NEW.consecutive_correct_count, NEW.total_error_count, NEW.is_active,
+              NEW.created_at, NEW.updated_at);
+          END IF;
+          RETURN NEW;
+        END; $ci$
+    '''))
+    connection.execute(text('CREATE TRIGGER ci_bulk_collision BEFORE INSERT ON knowledge_cards FOR EACH ROW EXECUTE FUNCTION ci_bulk_collision()'))
+engine.dispose()
+"""
+        subprocess.run([sys.executable, "-c", trigger_program], env=env, cwd=PROJECT_ROOT,
+                       check=True, timeout=20)
+        bulk = [
+            dict(card_input, title="ci-bulk-valid"),
+            dict(card_input, title="ci-bulk-duplicate"),
+        ]
+        failure = request_json(port, API_PREFIX + "/cards/bulk", 409, bulk)
+        require("ci-bulk-duplicate" in failure.get("detail", ""), "Wrong duplicate response")
+        unchanged = request_json(port, API_PREFIX + "/cards")
+        require(unchanged.get("total") == 1 and unchanged["items"][0]["id"] == card_id,
+                "Failed bulk insert left partial rows")
+        print("PASS: real PostgreSQL late unique conflict returns 409 and rolls back whole batch")
+        success = request_json(port, API_PREFIX + "/cards/bulk", 201, [
+            dict(card_input, title="ci-bulk-valid"),
+            dict(card_input, title="ci-bulk-valid-2"),
+        ])
+        require(success.get("created_count") == 2, "Bulk retry did not create two rows")
+        bulk_ids = {row["id"] for row in success["items"]}
+        require(len(bulk_ids) == 2 and card_id not in bulk_ids, "Invalid bulk IDs")
+        print("PASS: bulk retry commits two cards after rollback")
 
     with running_app(env) as port:
         readback = request_json(port, card_path)
         require(readback.get("id") == card_id, "Card ID changed after restart")
         require(all(readback.get(k) == v for k, v in card_input.items()), "Card content changed after restart")
         cards = request_json(port, API_PREFIX + "/cards")
-        require(cards.get("total") == 1 and len(cards["items"]) == 1, "Unexpected card count after restart")
+        require(cards.get("total") == 3 and len(cards["items"]) == 3, "Unexpected card count after restart")
+        require({row["id"] for row in cards["items"]} == bulk_ids | {card_id}, "Bulk card IDs changed after restart")
         history = request_json(port, API_PREFIX + "/reviews/history")["items"]
         require(len(history) == 1, "Unexpected history count after restart")
         item = history[0]
