@@ -81,6 +81,11 @@ class KnowledgeCardRepository:
         )
         return self.session.scalar(statement)
 
+    def iter_active_cards(self) -> Iterator[KnowledgeCard]:
+        """Stream active candidates server-side; never export unbound cards."""
+        statement = select(KnowledgeCard).where(KnowledgeCard.is_active.is_(True)).order_by(KnowledgeCard.id)
+        yield from self.session.scalars(statement.execution_options(yield_per=100))
+
     def count(self) -> int:
         statement = select(func.count()).select_from(KnowledgeCard)
         return self.session.scalar(statement) or 0

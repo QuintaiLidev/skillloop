@@ -96,6 +96,16 @@ APP_HTML = """<!doctype html>
       box-shadow: 0 1px 5px rgba(18, 28, 45, 0.08);
     }
 
+    .training-link { display: block; margin-bottom: 14px; padding: 12px; text-align: center;
+      border: 1px solid var(--border); border-radius: 8px; color: var(--accent-strong); background: var(--surface); font-weight: 700; }
+    #trainingPicker { margin: 0 0 14px; padding: 14px; min-width: 0; }
+    #trainingPicker label { display: block; margin-top: 12px; font-weight: 700; }
+    #trainingPicker select { display: block; width: 100%; max-width: 100%; min-height: 42px; font: inherit; }
+    .training-mode .tab-bar, .training-mode #careerTrainingLink,
+    .training-mode #scheduledRating, .training-mode #scheduledInfo,
+    .training-mode .card-actions, .training-mode .presentation-heading,
+    .training-mode #scoreAnswerButton, .training-mode #aiScoreAnswerButton,
+    .training-mode #deepScoreAnswerButton, .training-mode #scoreResult { display: none; }
     .tab-panel {
       display: block;
     }
@@ -587,6 +597,19 @@ APP_HTML = """<!doctype html>
       <button class="tab-button" type="button" data-tab="history" aria-selected="false">历史记录</button>
     </nav>
 
+    <a class="training-link" id="careerTrainingLink" href="/app?training=true">职业训练中心 · 自主选题</a>
+    <section id="trainingPicker" class="panel hidden" aria-label="职业训练中心">
+      <a href="/app">返回今日复习</a>
+      <h2>职业训练中心</h2>
+      <p>按职业和主题自主选择已激活且内容与专业评分标准完全匹配的题目。专项训练不会修改复习进度、掌握度或历史记录。</p>
+      <label for="trainingRole">职业</label>
+      <select id="trainingRole" disabled><option value="">请选择职业</option></select>
+      <label for="trainingCategory">技能 / 主题</label>
+      <select id="trainingCategory" disabled><option value="">全部主题</option></select>
+      <label for="trainingCard">题目</label>
+      <select id="trainingCard" disabled><option value="">请选择题目</option></select>
+      <p id="trainingStatus" role="status">加载题库中...</p>
+    </section>
     <div id="successMessage" class="notice" role="status"></div>
     <div id="errorMessage" class="error" role="alert"></div>
 
@@ -612,7 +635,7 @@ APP_HTML = """<!doctype html>
           <div id="currentEditContainer"></div>
         </div>
 
-        <div class="section">
+        <div class="section" id="scheduledInfo">
           <h2>调度信息</h2>
           <div id="scheduleInfo" class="schedule-info"></div>
         </div>
@@ -653,7 +676,7 @@ APP_HTML = """<!doctype html>
           <button id="cancelScoreButton" class="answer-score-button hidden" type="button">取消等待评分</button>
         </div>
 
-        <div class="section">
+        <div class="section" id="scheduledRating">
           <h2>评价</h2>
           <div class="rating-list" id="ratingButtons">
             <button class="rating-button" type="button" data-rating="dont_know">完全不会</button>
@@ -686,7 +709,9 @@ APP_HTML = """<!doctype html>
   </main>
 
   <script>
+    const trainingMode = false;
     const state = {
+      trainingCards: [],
       currentCard: null,
       cardStartedAt: null,
       submitting: false,
@@ -703,6 +728,11 @@ APP_HTML = """<!doctype html>
     };
 
     const elements = {
+      trainingPicker: document.querySelector("#trainingPicker"),
+      trainingRole: document.querySelector("#trainingRole"),
+      trainingCategory: document.querySelector("#trainingCategory"),
+      trainingCard: document.querySelector("#trainingCard"),
+      trainingStatus: document.querySelector("#trainingStatus"),
       tabButtons: Array.from(document.querySelectorAll("[data-tab]")),
       todayReviewPanel: document.querySelector("#todayReviewPanel"),
       loadingText: document.querySelector("#loadingText"),
@@ -878,7 +908,7 @@ APP_HTML = """<!doctype html>
       const disabled = state.controlsDisabled || state.submitting || state.editing || !state.currentCard;
       const scoreDisabled = disabled || state.scoring;
       elements.showAnswerButton.disabled = disabled;
-      elements.editCurrentCardButton.disabled = scoreDisabled;
+      elements.editCurrentCardButton.disabled = trainingMode || scoreDisabled;
       elements.scoreAnswerButton.disabled = scoreDisabled;
       elements.aiScoreAnswerButton.disabled = scoreDisabled;
       elements.deepScoreAnswerButton.disabled = scoreDisabled;
@@ -892,7 +922,7 @@ APP_HTML = """<!doctype html>
         if (!button.dataset.originalText) {
           button.dataset.originalText = button.textContent;
         }
-        button.disabled = scoreDisabled;
+        button.disabled = trainingMode || scoreDisabled;
         button.textContent =
           state.submitting && state.activeRating === button.dataset.rating
             ? "提交中..."
@@ -1083,17 +1113,18 @@ APP_HTML = """<!doctype html>
           return;
         }
         state.technicalServiceState = result.service_state;
-        state.technicalOptions = result.options.map(option => ({...option, counterproof_required: result.counterproof_required === true}));
-        result.options.forEach((option, index) => {
+        const applicable = trainingMode ? result.options.filter(option => option.role === elements.trainingRole.value) : result.options;
+        state.technicalOptions = applicable.map(option => ({...option, counterproof_required: result.counterproof_required === true}));
+        applicable.forEach((option, index) => {
           const item = document.createElement("option");
           item.value = String(index);
           item.textContent = `${option.role_label} · ${option.question_id} · v${option.revision}`;
           elements.technicalRole.appendChild(item);
         });
-        if (result.options.length === 1) elements.technicalRole.value = "0";
+        if (applicable.length === 1) elements.technicalRole.value = "0";
         const message = result.service_state === "disabled" ? "技术评分功能暂未开启。"
           : result.service_state === "unconfigured" ? "技术评分服务尚未配置。"
-          : !result.options.length ? "此题暂无对应的技术评估规范；旧评分仍可使用。"
+          : !applicable.length ? "此题暂无对应的技术评估规范；旧评分仍可使用。"
           : result.counterproof_required ? "已找到适用规范；候选通过将额外进行反证核验。"
           : "已找到适用规范；服务已配置，但不保证模型响应成功。";
         setText(elements.technicalStatus, message);
@@ -1107,6 +1138,100 @@ APP_HTML = """<!doctype html>
           state.optionsRequest = null;
           syncControls();
         }
+      }
+    }
+
+    function replaceSelect(select, placeholder, rows) {
+      const first = document.createElement("option");
+      first.value = "";
+      first.textContent = placeholder;
+      select.replaceChildren(first);
+      for (const [value, label] of rows) {
+        const option = document.createElement("option");
+        option.value = String(value);
+        option.textContent = label;
+        select.appendChild(option);
+      }
+      select.value = "";
+      select.disabled = !rows.length;
+    }
+
+    function resetTrainingCard() {
+      state.cardRequest?.controller.abort();
+      state.cardRequest = null;
+      state.currentCard = null;
+      state.cardStartedAt = null;
+      invalidateScores();
+      resetTechnicalOptions();
+      elements.cardPanel.classList.add("hidden");
+      setLoading(false);
+      clearError();
+      clearSuccess();
+      setButtonsDisabled(true);
+    }
+
+    function filterTrainingCards() {
+      resetTrainingCard();
+      const role = elements.trainingRole.value;
+      const category = elements.trainingCategory.value;
+      const rows = state.trainingCards.filter(card => card.roles.includes(role)
+        && (!category || category === `category:${card.category}`
+          || card.topics.some(topic => category === `topic:${topic}`)));
+      replaceSelect(elements.trainingCard, "请选择题目", rows.map(card =>
+        [card.card_id, `${card.title} · ${card.difficulty}`]));
+      setText(elements.trainingStatus, role ? (rows.length ? `已找到 ${rows.length} 道可评分题目。` : "暂无符合条件的已激活题目。") : "请选择职业。");
+    }
+
+    function filterTrainingCategories() {
+      const rows = state.trainingCards.filter(card => card.roles.includes(elements.trainingRole.value));
+      const categories = [...new Set(rows.map(card => card.category))].sort();
+      const topics = [...new Set(rows.flatMap(card => card.topics))].sort();
+      replaceSelect(elements.trainingCategory, "全部主题", [
+        ...topics.map(topic => [`topic:${topic}`, topic]),
+        ...categories.map(category => [`category:${category}`, `分类 · ${category}`]),
+      ]);
+      filterTrainingCards();
+    }
+
+    async function loadTraining() {
+      elements.trainingPicker.classList.remove("hidden");
+      resetTrainingCard();
+      try {
+        const {roles, cards} = await fetchJson("/api/v1/answer-arena/technical/v1/training", {cache: "no-store"});
+        if (!Array.isArray(roles) || !Array.isArray(cards) ||
+            !roles.every(r => typeof r.role === "string" && typeof r.label === "string") ||
+            !cards.every(c => Number.isSafeInteger(c.card_id) && c.card_id > 0
+              && typeof c.title === "string" && typeof c.category === "string"
+              && typeof c.difficulty === "string" && Array.isArray(c.roles)
+              && Array.isArray(c.topics) && c.topics.every(topic =>
+                typeof topic === "string" && /^[a-z0-9][a-z0-9-]{1,47}$/.test(topic))
+              && c.roles.every(role => roles.some(r => r.role === role)))) throw new Error("Invalid training catalog");
+        state.trainingCards = cards;
+        replaceSelect(elements.trainingRole, "请选择职业", roles.map(role => [role.role, role.label]));
+        filterTrainingCategories();
+      } catch (error) {
+        setText(elements.trainingStatus, "无法加载职业题库，请刷新或重新登录。");
+      }
+    }
+
+    async function openTrainingCard() {
+      resetTrainingCard();
+      const id = Number(elements.trainingCard.value);
+      const role = elements.trainingRole.value;
+      if (!state.trainingCards.some(c => c.card_id === id && c.roles.includes(role))) return;
+      const request = {controller: new AbortController()};
+      state.cardRequest = request;
+      const current = () => state.cardRequest === request;
+      setLoading(true);
+      try {
+        const card = await fetchJson(`/api/v1/cards/${id}`, {signal: request.controller.signal, cache: "no-store"});
+        if (!current()) return;
+        if (card.id !== id || !card.is_active) throw new Error("题目不可用");
+        renderCard(card);
+      } catch (error) {
+        if (current()) showError("无法加载选中的题目，请刷新后重试。");
+      } finally {
+        if (current()) { state.cardRequest = null; setLoading(false); }
       }
     }
 
@@ -1661,7 +1786,7 @@ APP_HTML = """<!doctype html>
     }
 
     async function scoreCurrentAnswer(mode = "rule") {
-      if (!state.currentCard || state.scoring || state.submitting || state.editing
+      if (trainingMode || !state.currentCard || state.scoring || state.submitting || state.editing
           || state.controlsDisabled || state.activeTab !== "today") {
         return;
       }
@@ -1931,7 +2056,7 @@ APP_HTML = """<!doctype html>
     }
 
     async function submitRating(rating) {
-      if (!state.currentCard || state.submitting || state.scoring || state.editing
+      if (trainingMode || !state.currentCard || state.submitting || state.scoring || state.editing
           || state.controlsDisabled || state.activeTab !== "today") {
         return;
       }
@@ -1989,7 +2114,7 @@ APP_HTML = """<!doctype html>
     elements.aiScoreAnswerButton.addEventListener("click", () => scoreCurrentAnswer("ai_quick"));
     elements.deepScoreAnswerButton.addEventListener("click", () => scoreCurrentAnswer("ai_deep"));
     elements.editCurrentCardButton.addEventListener("click", () => {
-      if (state.currentCard && !state.scoring && !state.submitting && !state.editing) {
+      if (!trainingMode && state.currentCard && !state.scoring && !state.submitting && !state.editing) {
         toggleCardEditor(state.currentCard, elements.currentEditContainer);
       }
     });
@@ -2001,9 +2126,16 @@ APP_HTML = """<!doctype html>
     });
 
     setActiveTab("today");
-    loadToday();
-    loadDoneToday();
-    loadHistory();
+    if (trainingMode) {
+      elements.trainingRole.addEventListener("change", filterTrainingCategories);
+      elements.trainingCategory.addEventListener("change", filterTrainingCards);
+      elements.trainingCard.addEventListener("change", openTrainingCard);
+      loadTraining();
+    } else {
+      loadToday();
+      loadDoneToday();
+      loadHistory();
+    }
   </script>
 </body>
 </html>
@@ -2016,8 +2148,11 @@ APP_HTML = """<!doctype html>
     response_class=HTMLResponse,
     status_code=status.HTTP_200_OK,
 )
-def review_app(request: Request) -> HTMLResponse:
+def review_app(request: Request, training: bool = False) -> HTMLResponse:
+    html = APP_HTML
+    if training:
+        html = html.replace("<main>", '<main class="training-mode">', 1).replace("const trainingMode = false;", "const trainingMode = true;", 1)
     if getattr(request.state, "via_session", False):
         logout = '<form method="post" action="/logout"><button type="submit">退出登录</button></form>'
-        return HTMLResponse(APP_HTML.replace("</header>", logout + "</header>", 1))
-    return HTMLResponse(APP_HTML)
+        return HTMLResponse(html.replace("</header>", logout + "</header>", 1))
+    return HTMLResponse(html)

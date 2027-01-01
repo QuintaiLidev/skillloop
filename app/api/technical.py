@@ -66,6 +66,54 @@ class TechnicalOptions(StrictModel):
     deployment_revision: str | None = None
 
 
+class TrainingRole(StrictModel):
+    role: str
+    label: str
+
+
+class TrainingCard(StrictModel):
+    card_id: int
+    title: str
+    category: str
+    difficulty: str
+    roles: list[str]
+    topics: list[str]
+
+
+class TrainingCatalog(StrictModel):
+    roles: list[TrainingRole]
+    cards: list[TrainingCard]
+
+
+def training_topics(tags: list[str]) -> list[str]:
+    """Only skill labels from exact-bound cards; omit pack/rubric bookkeeping."""
+    boilerplate = {"career", "interview", "sdet", "backend", "general"}
+    boilerplate.update(role.replace("_", "-") for role in PROFILES)
+    return sorted({
+        label for tag in tags
+        if re.fullmatch(r"[a-z0-9][a-z0-9-]{1,47}", label := tag.strip().casefold())
+        and label.replace("_", "-") not in boilerplate
+        and not label.startswith(("layer-", "pack-", "rubric-"))
+    })
+
+
+@router.get("/technical/v1/training", response_model=TrainingCatalog)
+def training_catalog(service: AnswerArenaServiceDep) -> TrainingCatalog:
+    """Discover active fingerprint-bound cards without exposing answer content."""
+    cards = []
+    for card in service.card_repository.iter_active_cards():
+        roles = sorted({role for role, _, _ in matching_options(card)})
+        if roles:
+            cards.append(TrainingCard(card_id=card.id, title=card.title,
+                                      category=card.category.value,
+                                      difficulty=card.difficulty.value, roles=roles,
+                                      topics=training_topics(card.tags)))
+    return TrainingCatalog(
+        roles=[TrainingRole(role=role, label=profile.label) for role, profile in sorted(PROFILES.items())],
+        cards=cards,
+    )
+
+
 @router.get("/technical/v1/options", response_model=TechnicalOptions, response_model_exclude_none=True)
 def technical_options(
     card_id: Annotated[int, Query(gt=0, le=2**63 - 1)],
