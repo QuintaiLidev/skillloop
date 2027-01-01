@@ -128,7 +128,7 @@ def serve_fixture(port: int, directory: Path, enabled: bool, counterproof: bool 
 
     init_db()
     with SessionLocal() as db:
-        assert seed_knowledge_cards_if_empty(db, directory / "seed.json") == 1
+        assert seed_knowledge_cards_if_empty(db, directory / "seed.json") == len(json.loads((directory / "seed.json").read_text()))
     uvicorn.run(app, host="127.0.0.1", port=port, log_level="warning")
 
 

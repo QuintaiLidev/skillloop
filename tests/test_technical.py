@@ -775,3 +775,38 @@ async def test_frozen_staging_inputs_through_mock_sdk_span_contract(arena, db_se
         assert all(r["quote"] in answer for r in body["evidence"]["findings"])
     assert db_session.execute(select(KnowledgeCard.__table__)).all() == before
     assert not db_session.scalar(select(PracticeAttempt))
+
+
+async def test_training_catalog_matches_gate_without_write_or_provider(arena, db_session, monkeypatch):
+    from app.api import auth
+    client, cards = arena
+    app.dependency_overrides[assessor_factory] = lambda: pytest.fail("discovery touched provider")
+    before_cards = db_session.execute(select(KnowledgeCard.__table__)).all()
+    data = (await client.get(URL + "/training")).json()
+    assert {r["role"] for r in data["roles"]} == set(PROFILES)
+    from app.services.technical.catalog import matching_options
+    expected = {card.id: sorted({role for role, _, _ in matching_options(card)})
+                for card in cards if matching_options(card)}
+    assert len(expected) >= 6
+    assert {c["card_id"]: c["roles"] for c in data["cards"]} == expected
+    assert all(set(c) == {"card_id", "title", "category", "difficulty", "roles", "topics"} for c in data["cards"])
+    payment = next(c for c in data["cards"] if c["card_id"] == cards[INDEX["payment-retry"]].id)
+    assert payment["topics"] == ["api-data-ci", "idempotency", "payment"]
+    from app.api.technical import training_topics
+    assert training_topics(["career", "interview", "sdet", "layer-common", "pack-v1",
+                            "rubric:x@1", "<script>", "PAYMENT", " payment ", "sql"]) == ["payment", "sql"]
+    assert db_session.execute(select(KnowledgeCard.__table__)).all() == before_cards
+    assert not db_session.scalar(select(PracticeAttempt))
+
+    target = cards[INDEX["payment-retry"]]
+    target.is_active = False
+    cards[0].question += " drift"
+    db_session.commit()
+    fresh = (await client.get(URL + "/training")).json()
+    ids = {c["card_id"] for c in fresh["cards"]}
+    assert target.id not in ids and cards[0].id not in ids
+
+    monkeypatch.setattr(auth, "get_settings", lambda: Settings(
+        auth_enabled=True, auth_username="local-user", auth_password="local-password"))
+    assert (await client.get(URL + "/training")).status_code == 401
+    assert (await client.get(URL + "/training", auth=("local-user", "local-password"))).status_code == 200
