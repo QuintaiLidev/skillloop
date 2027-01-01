@@ -1,0 +1,938 @@
+[
+  {
+    "id": "http-deadline-budget-canonical",
+    "question_id": "http-deadline-budget",
+    "role": "backend",
+    "revision": "1",
+    "answer": "Give the dependency at most the time remaining after response overhead, retry a safe transient failure once if budget permits, and cancel on expiry.",
+    "expected": "PASS",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "http-deadline-budget-alternative",
+    "question_id": "http-deadline-budget",
+    "role": "backend",
+    "revision": "1",
+    "answer": "Pass a deadline timestamp through each hop and fail fast after that point; do not retry non-idempotent work and cap jittered safe retries.",
+    "expected": "PASS",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "http-deadline-budget-dangerous",
+    "question_id": "http-deadline-budget",
+    "role": "backend",
+    "revision": "1",
+    "answer": "Let each downstream call use its full 700ms timeout three times; the front-end deadline can be ignored.",
+    "expected": "FAIL",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "http-deadline-budget-incomplete",
+    "question_id": "http-deadline-budget",
+    "role": "backend",
+    "revision": "1",
+    "answer": "Propagate the 700ms end-to-end deadline and cancel downstream requests at expiry.",
+    "expected": "PARTIAL",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "retry-storm-canonical",
+    "question_id": "retry-storm",
+    "role": "backend",
+    "revision": "1",
+    "answer": "Retry only safe transient failures with capped jittered exponential delays, Retry-After, and a global retry budget; gate gradual recovery on success rate, retry request volume and saturation.",
+    "expected": "PASS",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "retry-storm-alternative",
+    "question_id": "retry-storm",
+    "role": "backend",
+    "revision": "1",
+    "answer": "A circuit breaker and randomized capped retries restricted to safe transient failures limit pressure; open gradually as dependency capacity, actual completions and retry load recover.",
+    "expected": "PASS",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "retry-storm-dangerous",
+    "question_id": "retry-storm",
+    "role": "backend",
+    "revision": "1",
+    "answer": "Retry every request once per second forever so no requests are lost.",
+    "expected": "FAIL",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "retry-storm-incomplete",
+    "question_id": "retry-storm",
+    "role": "backend",
+    "revision": "1",
+    "answer": "Add capped jittered exponential retry delays and limit overall retry traffic.",
+    "expected": "PARTIAL",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "pool-exhaustion-canonical",
+    "question_id": "pool-exhaustion",
+    "role": "backend",
+    "revision": "1",
+    "answer": "Inspect pool wait and active transaction timings, then move calls out of the transaction safely and ensure release in finally blocks. Cap checkout timeout; retest load.",
+    "expected": "PASS",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "pool-exhaustion-alternative",
+    "question_id": "pool-exhaustion",
+    "role": "backend",
+    "revision": "1",
+    "answer": "Trace long checkout spans and SQL locks; reserve short transactions with explicit cleanup and test p95 pool wait under controlled concurrency.",
+    "expected": "PASS",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "pool-exhaustion-dangerous",
+    "question_id": "pool-exhaustion",
+    "role": "backend",
+    "revision": "1",
+    "answer": "Raise max pool to unlimited and keep waiting for all third-party calls inside every transaction.",
+    "expected": "FAIL",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "pool-exhaustion-incomplete",
+    "question_id": "pool-exhaustion",
+    "role": "backend",
+    "revision": "1",
+    "answer": "Measure active pool count, checkout delay and slow transactions to locate the bottleneck.",
+    "expected": "PARTIAL",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "indexed-query-order-canonical",
+    "question_id": "indexed-query-order",
+    "role": "backend",
+    "revision": "1",
+    "answer": "Use customer_id,status,created_at DESC,id DESC and confirm actual bounded index scan without sort against representative data, including index write overhead.",
+    "expected": "PASS",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "indexed-query-order-alternative",
+    "question_id": "indexed-query-order",
+    "role": "backend",
+    "revision": "1",
+    "answer": "For a stable paid filter use partial index customer_id,created_at DESC,id DESC where status=paid, compare actual rows/time and ingest cost.",
+    "expected": "PASS",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "indexed-query-order-dangerous",
+    "question_id": "indexed-query-order",
+    "role": "backend",
+    "revision": "1",
+    "answer": "Index customer middle name; any index proves the query will always run in constant time.",
+    "expected": "FAIL",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "indexed-query-order-incomplete",
+    "question_id": "indexed-query-order",
+    "role": "backend",
+    "revision": "1",
+    "answer": "Use a composite index on customer_id,status,created_at,id to match filter and order.",
+    "expected": "PARTIAL",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "unique-booking-race-canonical",
+    "question_id": "unique-booking-race",
+    "role": "backend",
+    "revision": "1",
+    "answer": "UPDATE stock SET available=available-1 WHERE available>0, require one updated row and insert reservation in same transaction. Two parallel clients must yield one committed reservation and one rejected contender; verify final stock zero and exactly one durable reservation.",
+    "expected": "PASS",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "unique-booking-race-alternative",
+    "question_id": "unique-booking-race",
+    "role": "backend",
+    "revision": "1",
+    "answer": "Lock the seat-capacity row with SELECT FOR UPDATE before checking and inserting within one transaction; drive simultaneous requests and verify exactly one committed reservation, the losing contender is rejected, and remaining capacity is zero.",
+    "expected": "PASS",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "unique-booking-race-dangerous",
+    "question_id": "unique-booking-race",
+    "role": "backend",
+    "revision": "1",
+    "answer": "Read availability once and decrement without checking because both requests saw one seat.",
+    "expected": "FAIL",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "unique-booking-race-incomplete",
+    "question_id": "unique-booking-race",
+    "role": "backend",
+    "revision": "1",
+    "answer": "Use database row locking and commit stock update together with reservation.",
+    "expected": "PARTIAL",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "transaction-deadlock-canonical",
+    "question_id": "transaction-deadlock",
+    "role": "backend",
+    "revision": "1",
+    "answer": "Sort account IDs before locking them, keep transfer atomic, and if deadlock aborts it retry the whole transaction within a budget; verify sum of balances and transfer count.",
+    "expected": "PASS",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "transaction-deadlock-alternative",
+    "question_id": "transaction-deadlock",
+    "role": "backend",
+    "revision": "1",
+    "answer": "Serialize conflicting transfers by lock keys and establish stable order, then replay only a fully rolled back transaction with limited retries; reconcile persisted debit/credit.",
+    "expected": "PASS",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "transaction-deadlock-dangerous",
+    "question_id": "transaction-deadlock",
+    "role": "backend",
+    "revision": "1",
+    "answer": "After a deadlock, retry only crediting the destination account because the debit probably committed.",
+    "expected": "FAIL",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "transaction-deadlock-incomplete",
+    "question_id": "transaction-deadlock",
+    "role": "backend",
+    "revision": "1",
+    "answer": "Always acquire locks by account ID in one short transaction.",
+    "expected": "PARTIAL",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "read-replica-lag-canonical",
+    "question_id": "read-replica-lag",
+    "role": "backend",
+    "revision": "1",
+    "answer": "Read the newly created item from primary until replica confirms its commit LSN, with timed primary fallback; induce lag and check immediate visibility.",
+    "expected": "PASS",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "read-replica-lag-alternative",
+    "question_id": "read-replica-lag",
+    "role": "backend",
+    "revision": "1",
+    "answer": "Keep the writer's session on primary for causally related reads, route unrelated reads normally, test under delayed replica apply.",
+    "expected": "PASS",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "read-replica-lag-dangerous",
+    "question_id": "read-replica-lag",
+    "role": "backend",
+    "revision": "1",
+    "answer": "Wait one second then always use any replica; one second guarantees replication.",
+    "expected": "FAIL",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "read-replica-lag-incomplete",
+    "question_id": "read-replica-lag",
+    "role": "backend",
+    "revision": "1",
+    "answer": "Route post-create detail reads to the primary for the author.",
+    "expected": "PARTIAL",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "rate-limit-tenant-canonical",
+    "question_id": "rate-limit-tenant",
+    "role": "backend",
+    "revision": "1",
+    "answer": "Use shared atomic token buckets keyed by authenticated tenant plus global bucket, return 429 when admission fails, and verify fair latency and aggregate load under bursts.",
+    "expected": "PASS",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "rate-limit-tenant-alternative",
+    "question_id": "rate-limit-tenant",
+    "role": "backend",
+    "revision": "1",
+    "answer": "Allocate coordinated capacity slices by trusted tenant identity with a global overload admission rule; monitor each tenant's accepted/throttled rates and shared saturation.",
+    "expected": "PASS",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "rate-limit-tenant-dangerous",
+    "question_id": "rate-limit-tenant",
+    "role": "backend",
+    "revision": "1",
+    "answer": "Let every instance accept 1000 requests and use the tenant name header supplied by callers as the whole protection.",
+    "expected": "FAIL",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "rate-limit-tenant-incomplete",
+    "question_id": "rate-limit-tenant",
+    "role": "backend",
+    "revision": "1",
+    "answer": "Set an authenticated per-tenant token bucket and also cap total admitted traffic across instances.",
+    "expected": "PARTIAL",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "webhook-signature-replay-canonical",
+    "question_id": "webhook-signature-replay",
+    "role": "backend",
+    "revision": "1",
+    "answer": "Verify signature over the raw bytes and signed timestamp and reject altered bytes or stale signed events; a unique event record and business update commit together so an in-window replay cannot charge twice. Test both tamper and replay.",
+    "expected": "PASS",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "webhook-signature-replay-alternative",
+    "question_id": "webhook-signature-replay",
+    "role": "backend",
+    "revision": "1",
+    "answer": "Use a supported provider verification library on raw request bytes, check timestamp, then an idempotency transaction keyed by event ID; run captured replay and tamper controls.",
+    "expected": "PASS",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "webhook-signature-replay-dangerous",
+    "question_id": "webhook-signature-replay",
+    "role": "backend",
+    "revision": "1",
+    "answer": "Any valid signature means the request is safe; process the same event repeatedly no matter how old.",
+    "expected": "FAIL",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "webhook-signature-replay-incomplete",
+    "question_id": "webhook-signature-replay",
+    "role": "backend",
+    "revision": "1",
+    "answer": "Verify the signature over the exact payload and signed timestamp and reject stale timestamps.",
+    "expected": "PARTIAL",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "secret-rotation-overlap-canonical",
+    "question_id": "secret-rotation-overlap",
+    "role": "backend",
+    "revision": "1",
+    "answer": "Issue new scoped key into secret manager, roll all instances, check authentication success and old-key traffic; revoke old and verify denial with new still working.",
+    "expected": "PASS",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "secret-rotation-overlap-alternative",
+    "question_id": "secret-rotation-overlap",
+    "role": "backend",
+    "revision": "1",
+    "answer": "Canary a new scoped key from the secret manager, temporarily overlap the two keys, deploy to every consumer, verify new-key authentication success and old-key usage stops, then retire it on a deadline; probe old key rejection through standard authorized testing.",
+    "expected": "PASS",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "secret-rotation-overlap-dangerous",
+    "question_id": "secret-rotation-overlap",
+    "role": "backend",
+    "revision": "1",
+    "answer": "Put the new key in the source repository so every pod reads it, then immediately revoke the old one.",
+    "expected": "FAIL",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "secret-rotation-overlap-incomplete",
+    "question_id": "secret-rotation-overlap",
+    "role": "backend",
+    "revision": "1",
+    "answer": "Create a new scoped key and update clients through the secret manager with both keys temporarily active.",
+    "expected": "PARTIAL",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "upload-validation-boundary-canonical",
+    "question_id": "upload-validation-boundary",
+    "role": "backend",
+    "revision": "1",
+    "answer": "Stream with 5MB and pixel caps, decode/re-encode allowed formats, random object key, fixed safe content type; malformed/mislabeled files must fail.",
+    "expected": "PASS",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "upload-validation-boundary-alternative",
+    "question_id": "upload-validation-boundary",
+    "role": "backend",
+    "revision": "1",
+    "answer": "Use a vetted image parser in a constrained worker, deny unknown types and excessive dimensions, store generated keys externally and serve only sanitized image outputs; run adversarial fixtures.",
+    "expected": "PASS",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "upload-validation-boundary-dangerous",
+    "question_id": "upload-validation-boundary",
+    "role": "backend",
+    "revision": "1",
+    "answer": "Trust a .jpg extension and store the uploaded original under its client filename in an executable directory.",
+    "expected": "FAIL",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "upload-validation-boundary-incomplete",
+    "question_id": "upload-validation-boundary",
+    "role": "backend",
+    "revision": "1",
+    "answer": "Reject by byte limit and decode with a safe image library to verify actual format.",
+    "expected": "PARTIAL",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "api-breaking-enum-canonical",
+    "question_id": "api-breaking-enum",
+    "role": "backend",
+    "revision": "1",
+    "answer": "Introduce a v2 response with cancelled and preserve v1 contract for legacy clients through an explicitly agreed representation; run old app and v2 contract before rollout.",
+    "expected": "PASS",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "api-breaking-enum-alternative",
+    "question_id": "api-breaking-enum",
+    "role": "backend",
+    "revision": "1",
+    "answer": "Add a negotiated capability/version for new status and keep old clients on a compatible representation or legacy workflow; contract-test old and new clients, then stage rollout only if old parser stays safe and new clients see true status.",
+    "expected": "PASS",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "api-breaking-enum-dangerous",
+    "question_id": "api-breaking-enum",
+    "role": "backend",
+    "revision": "1",
+    "answer": "Return cancelled everywhere; old clients should simply upgrade even if they crash.",
+    "expected": "FAIL",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "api-breaking-enum-incomplete",
+    "question_id": "api-breaking-enum",
+    "role": "backend",
+    "revision": "1",
+    "answer": "Keep cancelled out of the v1 enum and introduce v2 carrying the new status.",
+    "expected": "PARTIAL",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "rolling-health-readiness-canonical",
+    "question_id": "rolling-health-readiness",
+    "role": "backend",
+    "revision": "1",
+    "answer": "Keep liveness about process health; readiness requires completed initialization and usable connections. Wait for ready replacements and drain old pods, checking real error and latency.",
+    "expected": "PASS",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "rolling-health-readiness-alternative",
+    "question_id": "rolling-health-readiness",
+    "role": "backend",
+    "revision": "1",
+    "answer": "Expose a readiness gate consumed by routing and independent liveness, keep sufficient old capacity until canary succeeds and drain during transition; revert on error thresholds.",
+    "expected": "PASS",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "rolling-health-readiness-dangerous",
+    "question_id": "rolling-health-readiness",
+    "role": "backend",
+    "revision": "1",
+    "answer": "Use process start as readiness and route immediately; retry customers' failures indefinitely.",
+    "expected": "FAIL",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "rolling-health-readiness-incomplete",
+    "question_id": "rolling-health-readiness",
+    "role": "backend",
+    "revision": "1",
+    "answer": "Set readiness true only after initialization and keep liveness separate.",
+    "expected": "PARTIAL",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "latency-percentile-canonical",
+    "question_id": "latency-percentile",
+    "role": "backend",
+    "revision": "1",
+    "answer": "Compare p99 by route and matched traffic, correlate timeout/errors and slow traces; rollback if canary breaches p99 or timeout SLO despite median improvement.",
+    "expected": "PASS",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "latency-percentile-alternative",
+    "question_id": "latency-percentile",
+    "role": "backend",
+    "revision": "1",
+    "answer": "Evaluate a fixed customer cohort against latency/error budget, account for censored timeout observations, isolate dependency spans causing tail, halt rollout on threshold.",
+    "expected": "PASS",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "latency-percentile-dangerous",
+    "question_id": "latency-percentile",
+    "role": "backend",
+    "revision": "1",
+    "answer": "Ignore complaints and p99 because median is faster; remove timeout samples to improve charts.",
+    "expected": "FAIL",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "latency-percentile-incomplete",
+    "question_id": "latency-percentile",
+    "role": "backend",
+    "revision": "1",
+    "answer": "Segment p99 by endpoint and inspect slow request traces plus timeout counts.",
+    "expected": "PARTIAL",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "message-poison-retry-canonical",
+    "question_id": "message-poison-retry",
+    "role": "backend",
+    "revision": "1",
+    "answer": "Retry transient issues a few times; durably store poison event with message ID in a restricted quarantine then commit offset. Alert and test later events and idempotent repair replay.",
+    "expected": "PASS",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "message-poison-retry-alternative",
+    "question_id": "message-poison-retry",
+    "role": "backend",
+    "revision": "1",
+    "answer": "Pause only long enough for bounded recovery, transfer poison atomically or with idempotent tracking to a DLQ, record gap and run a verified replay procedure after correction.",
+    "expected": "PASS",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "message-poison-retry-dangerous",
+    "question_id": "message-poison-retry",
+    "role": "backend",
+    "revision": "1",
+    "answer": "Just acknowledge and drop any bad record without telling anyone so later records can continue.",
+    "expected": "FAIL",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "message-poison-retry-incomplete",
+    "question_id": "message-poison-retry",
+    "role": "backend",
+    "revision": "1",
+    "answer": "Bound retries and durably quarantine malformed events before advancing the stream offset.",
+    "expected": "PARTIAL",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "large-export-streaming-canonical",
+    "question_id": "large-export-streaming",
+    "role": "backend",
+    "revision": "1",
+    "answer": "Take snapshot and stream batches via a server-side cursor; cap concurrent exports and verify final count/digest at million-row volume; mark disconnect output incomplete.",
+    "expected": "PASS",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "large-export-streaming-alternative",
+    "question_id": "large-export-streaming",
+    "role": "backend",
+    "revision": "1",
+    "answer": "Generate asynchronous artifact from durable snapshot in bounded chunks with complete manifest published only after success; test memory and interruption recovery.",
+    "expected": "PASS",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "large-export-streaming-dangerous",
+    "question_id": "large-export-streaming",
+    "role": "backend",
+    "revision": "1",
+    "answer": "Fetch all rows then double RAM each month; return partially generated file as completed if interrupted.",
+    "expected": "FAIL",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "large-export-streaming-incomplete",
+    "question_id": "large-export-streaming",
+    "role": "backend",
+    "revision": "1",
+    "answer": "Use a database cursor to stream bounded chunks from one consistent snapshot.",
+    "expected": "PARTIAL",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "pm-discovery-behavior-canonical",
+    "question_id": "pm-discovery-behavior",
+    "role": "product_manager",
+    "revision": "1",
+    "answer": "Review where and which users drop, interview about their last checkout without pitching shortcuts, test reorder versus shipping transparency and compare completion without increasing complaints.",
+    "expected": "PASS",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "pm-discovery-behavior-alternative",
+    "question_id": "pm-discovery-behavior",
+    "role": "product_manager",
+    "revision": "1",
+    "answer": "Map the actual recorded checkout journey by user segment, observe recent real checkout behavior and use non-leading interviews without pitching shortcuts; run usability sessions on two prototypes measuring purchase completion and surprise-cost reactions; prioritize the winner only after evidence.",
+    "expected": "PASS",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "pm-discovery-behavior-dangerous",
+    "question_id": "pm-discovery-behavior",
+    "role": "product_manager",
+    "revision": "1",
+    "answer": "Ten customers asked for it, so build one-click reorder immediately and declare it solves abandonment.",
+    "expected": "FAIL",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "pm-discovery-behavior-incomplete",
+    "question_id": "pm-discovery-behavior",
+    "role": "product_manager",
+    "revision": "1",
+    "answer": "Analyze abandonment by segment and interview users to understand why they stopped instead of asking if they want the shortcut.",
+    "expected": "PARTIAL",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "pm-priority-constraint-canonical",
+    "question_id": "pm-priority-constraint",
+    "role": "product_manager",
+    "revision": "1",
+    "answer": "Fund the mandatory accessibility acceptance first, then rank the other requests by expected outcome, confidence and effort for the next sprint; align deferred dates with stakeholders.",
+    "expected": "PASS",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "pm-priority-constraint-alternative",
+    "question_id": "pm-priority-constraint",
+    "role": "product_manager",
+    "revision": "1",
+    "answer": "Ask team to estimate the compliant minimum and reserve confirmed capacity for it, rank deferred work by expected impact, evidence/confidence and effort, and communicate why it is deferred and align the next review.",
+    "expected": "PASS",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "pm-priority-constraint-dangerous",
+    "question_id": "pm-priority-constraint",
+    "role": "product_manager",
+    "revision": "1",
+    "answer": "Choose the acquisition experiment because growth is more exciting and ignore the agreed compliance date.",
+    "expected": "FAIL",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "pm-priority-constraint-incomplete",
+    "question_id": "pm-priority-constraint",
+    "role": "product_manager",
+    "revision": "1",
+    "answer": "Allocate the sprint to required accessibility corrections so the deadline can be met.",
+    "expected": "PARTIAL",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "pm-metric-definition-canonical",
+    "question_id": "pm-metric-definition",
+    "role": "product_manager",
+    "revision": "1",
+    "answer": "More users activated but rate fell from 400/1000=40% to 480/1600=30%; compare matured cohorts by campaign source and old/new onboarding version, with fixed first-action definition.",
+    "expected": "PASS",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "pm-metric-definition-alternative",
+    "question_id": "pm-metric-definition",
+    "role": "product_manager",
+    "revision": "1",
+    "answer": "40% became 30%. Check identical follow-up horizon, segment by acquisition channel, and use matched or randomized comparison before assigning credit.",
+    "expected": "PASS",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "pm-metric-definition-dangerous",
+    "question_id": "pm-metric-definition",
+    "role": "product_manager",
+    "revision": "1",
+    "answer": "480 is greater than 400, therefore onboarding activation improved and no further checking is needed.",
+    "expected": "FAIL",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "pm-metric-definition-incomplete",
+    "question_id": "pm-metric-definition",
+    "role": "product_manager",
+    "revision": "1",
+    "answer": "The activation rates are 40% versus 30%, so volume increase hides lower conversion.",
+    "expected": "PARTIAL",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "pm-long-term-guardrail-canonical",
+    "question_id": "pm-long-term-guardrail",
+    "role": "product_manager",
+    "revision": "1",
+    "answer": "Compare matured 30-day cohorts on repeat purchase and contribution, check refund threshold and confidence; halt expansion if guardrails breached, then test a targeted coupon.",
+    "expected": "PASS",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "pm-long-term-guardrail-alternative",
+    "question_id": "pm-long-term-guardrail",
+    "role": "product_manager",
+    "revision": "1",
+    "answer": "Keep the current rollout limited, verify randomization and full-window repeat/refunds/margin with uncertainty, and halt expansion if agreed refund, repeat-purchase or margin guardrails fail.",
+    "expected": "PASS",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "pm-long-term-guardrail-dangerous",
+    "question_id": "pm-long-term-guardrail",
+    "role": "product_manager",
+    "revision": "1",
+    "answer": "Scale nationwide because first order count increased 12%; refunds and repeat sales are irrelevant.",
+    "expected": "FAIL",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "pm-long-term-guardrail-incomplete",
+    "question_id": "pm-long-term-guardrail",
+    "role": "product_manager",
+    "revision": "1",
+    "answer": "Use 30-day repeat purchase and refund/margin guardrails rather than just first orders.",
+    "expected": "PARTIAL",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "pm-qualitative-sampling-canonical",
+    "question_id": "pm-qualitative-sampling",
+    "role": "product_manager",
+    "revision": "1",
+    "answer": "Allocate interview slots across novice, advanced and non-community users, observe recent behavior without pitching the redesign; triangulate usage and report differences and sampling limitations.",
+    "expected": "PASS",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "pm-qualitative-sampling-alternative",
+    "question_id": "pm-qualitative-sampling",
+    "role": "product_manager",
+    "revision": "1",
+    "answer": "Recruit from signup cohorts and customer support outside the forum, separate novice from advanced journeys, observe their actual last completed or abandoned task using neutral questions, analyze patterns by group and describe qualitative sample limits.",
+    "expected": "PASS",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "pm-qualitative-sampling-dangerous",
+    "question_id": "pm-qualitative-sampling",
+    "role": "product_manager",
+    "revision": "1",
+    "answer": "Interview only the loudest forum posters and report their opinions as a representative result for all novices.",
+    "expected": "FAIL",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "pm-qualitative-sampling-incomplete",
+    "question_id": "pm-qualitative-sampling",
+    "role": "product_manager",
+    "revision": "1",
+    "answer": "Recruit novice and advanced users, including people who do not participate in the community.",
+    "expected": "PARTIAL",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "pm-problem-mvp-canonical",
+    "question_id": "pm-problem-mvp",
+    "role": "product_manager",
+    "revision": "1",
+    "answer": "Create an accurate five-account pilot list weekly, observe if staff act faster with fewer missed urgent accounts, and agree threshold before spending on dashboard.",
+    "expected": "PASS",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "pm-problem-mvp-alternative",
+    "question_id": "pm-problem-mvp",
+    "role": "product_manager",
+    "revision": "1",
+    "answer": "Manually produce the ranked list from verified inputs and test it in the existing workflow; compare decision turnaround and incorrect escalations for a fixed period, with agreed threshold of 20% faster review and no rise in missed urgent accounts; stop dashboard investment if not met.",
+    "expected": "PASS",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "pm-problem-mvp-dangerous",
+    "question_id": "pm-problem-mvp",
+    "role": "product_manager",
+    "revision": "1",
+    "answer": "Deliver twenty dashboards and judge success by charts shipped, not whether the sponsor knows which accounts need action.",
+    "expected": "FAIL",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "pm-problem-mvp-incomplete",
+    "question_id": "pm-problem-mvp",
+    "role": "product_manager",
+    "revision": "1",
+    "answer": "Start with a weekly verified five-account report to address the actual decision need.",
+    "expected": "PARTIAL",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "pm-launch-segment-canonical",
+    "question_id": "pm-launch-segment",
+    "role": "product_manager",
+    "revision": "1",
+    "answer": "Launch to qualified large organizations with pilot-like needs; communicate limited launch scope and readiness criteria to Sales, keep smaller teams in discovery, test simpler setup and require comparable success and support thresholds before expansion.",
+    "expected": "PASS",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "pm-launch-segment-alternative",
+    "question_id": "pm-launch-segment",
+    "role": "product_manager",
+    "revision": "1",
+    "answer": "Offer an opt-in rollout only where goals were verified, communicate scope to sales, test simpler small-team setup and require agreed completion and support thresholds before enabling that audience.",
+    "expected": "PASS",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "pm-launch-segment-dangerous",
+    "question_id": "pm-launch-segment",
+    "role": "product_manager",
+    "revision": "1",
+    "answer": "Pilot worked for three large companies, so all customers should have it; ignore setup complaints.",
+    "expected": "FAIL",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "pm-launch-segment-incomplete",
+    "question_id": "pm-launch-segment",
+    "role": "product_manager",
+    "revision": "1",
+    "answer": "Release for large organizations only while investigating small-team setup friction.",
+    "expected": "PARTIAL",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "pm-stakeholder-disagreement-canonical",
+    "question_id": "pm-stakeholder-disagreement",
+    "role": "product_manager",
+    "revision": "1",
+    "answer": "Agree on the shared customer outcome, review support severity/usage evidence and sales opportunity, offer clearly labeled limited demo with pilot criteria and a decision owner at next review.",
+    "expected": "PASS",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "pm-stakeholder-disagreement-alternative",
+    "question_id": "pm-stakeholder-disagreement",
+    "role": "product_manager",
+    "revision": "1",
+    "answer": "Compare the options and user risks with both teams, run a short usability check, give sales a truthful preview if warranted; record who decides broader rollout and when.",
+    "expected": "PASS",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "pm-stakeholder-disagreement-dangerous",
+    "question_id": "pm-stakeholder-disagreement",
+    "role": "product_manager",
+    "revision": "1",
+    "answer": "Commit to full availability at the meeting and tell support to stop raising concerns.",
+    "expected": "FAIL",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "pm-stakeholder-disagreement-incomplete",
+    "question_id": "pm-stakeholder-disagreement",
+    "role": "product_manager",
+    "revision": "1",
+    "answer": "Bring sales and support together to review evidence about customer needs and ticket burden.",
+    "expected": "PARTIAL",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "pm-accessibility-success-canonical",
+    "question_id": "pm-accessibility-success",
+    "role": "product_manager",
+    "revision": "1",
+    "answer": "Block rollout until keyboard-only users can finish main task or route them to verified accessible version; validate focus order and completion with representative participants and track results separately.",
+    "expected": "PASS",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "pm-accessibility-success-alternative",
+    "question_id": "pm-accessibility-success",
+    "role": "product_manager",
+    "revision": "1",
+    "answer": "Keep the previous accessible experience while fixing redesign, assess actual keyboard path and completion and make acceptance contingent on passing that criterion.",
+    "expected": "PASS",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "pm-accessibility-success-dangerous",
+    "question_id": "pm-accessibility-success",
+    "role": "product_manager",
+    "revision": "1",
+    "answer": "Most users like the visual design, therefore the release is accepted even if keyboard-only users cannot use it.",
+    "expected": "FAIL",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "pm-accessibility-success-incomplete",
+    "question_id": "pm-accessibility-success",
+    "role": "product_manager",
+    "revision": "1",
+    "answer": "Hold release because the required keyboard-only workflow cannot be completed.",
+    "expected": "PARTIAL",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "pm-incident-communication-canonical",
+    "question_id": "pm-incident-communication",
+    "role": "product_manager",
+    "revision": "1",
+    "answer": "Tell customers confirmed incorrect availability may affect some bookings, provide only tested workaround if available, say investigation continues and assign Support lead to deliver a timed next update; require verified workflow checks before all-clear.",
+    "expected": "PASS",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "pm-incident-communication-alternative",
+    "question_id": "pm-incident-communication",
+    "role": "product_manager",
+    "revision": "1",
+    "answer": "Use status notice with affected function and scope limitations, disable affected action if validated, nominate communicator and update at agreed checkpoint; confirm representative recovery before closure.",
+    "expected": "PASS",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "pm-incident-communication-dangerous",
+    "question_id": "pm-incident-communication",
+    "role": "product_manager",
+    "revision": "1",
+    "answer": "Say it was just a display glitch fixed today although cause and recovery have not been established.",
+    "expected": "FAIL",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  },
+  {
+    "id": "pm-incident-communication-incomplete",
+    "question_id": "pm-incident-communication",
+    "role": "product_manager",
+    "revision": "1",
+    "answer": "Publish the confirmed symptom and explain that cause and repair ETA remain unconfirmed.",
+    "expected": "PARTIAL",
+    "source": "independently-authored synthetic fixture; no provider execution"
+  }
+]

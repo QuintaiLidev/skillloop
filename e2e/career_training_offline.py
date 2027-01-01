@@ -16,6 +16,7 @@ def main():
     p = argparse.ArgumentParser()
     p.add_argument("--server-python", required=True)
     p.add_argument("--chromium", required=True)
+    p.add_argument("--all-packs", action="store_true")
     args = p.parse_args()
     seeds = json.loads(SEED.read_text())
     with tempfile.TemporaryDirectory(prefix="skillloop-career-ui-") as directory:
@@ -23,7 +24,13 @@ def main():
         (folder / "fixture-marker").write_text("LOCAL OFFLINE UI")
         # 3 eligible plus one independent legacy card. The earlier review remains unchanged.
         legacy = dict(seeds[2], question=seeds[2]["question"] + " (legacy fixture, intentionally unbound)")
-        (folder / "seed.json").write_text(json.dumps([legacy, seeds[0], seeds[17], seeds[20]]))
+        fixture = [legacy, seeds[0], seeds[17], seeds[20]]
+        if args.all_packs:
+            names = ("cards_seed_career_common_v1.json", "cards_seed_career_backend_v1.json",
+                     "cards_seed_career_backend_v2.json", "cards_seed_career_product_manager_v1.json")
+            fixture += [card for i,card in enumerate(seeds) if i not in (0,2,17,20)]
+            fixture += [card for name in names for card in json.loads((ROOT/"data_seed"/name).read_text())]
+        (folder / "seed.json").write_text(json.dumps(fixture))
         port = free_port()
         base = f"http://127.0.0.1:{port}"
         with (folder / "server.log").open("wb") as log:
@@ -60,9 +67,9 @@ def main():
                         expect(page.locator("#trainingRole")).to_be_enabled()
                         expect(page.locator("#trainingCard")).to_be_disabled()
                         page.locator("#trainingRole").select_option("sdet")
-                        expect(page.locator("#trainingCard option")).to_have_count(3)
+                        expect(page.locator("#trainingCard option")).to_have_count(39 if args.all_packs else 3)
                         page.locator("#trainingCategory").select_option("topic:payment")
-                        expect(page.locator("#trainingCard option")).to_have_count(2)
+                        assert page.locator("#trainingCard option").count() >= 2
                         assert not page.locator("#trainingCategory option[value='topic:interview']").count()
                         assert not page.locator("#trainingCategory option[value='topic:sdet']").count()
                         page.locator("#trainingCard").select_option(label=f"{seeds[17]['title']} · {seeds[17]['difficulty']}")
@@ -86,13 +93,29 @@ def main():
                         page.wait_for_timeout(1100)
                         expect(page.locator("#technicalResult")).not_to_contain_text("技术通过")
                         expect(page.locator("#cardPanel")).to_be_hidden()
-                        expect(page.locator("#trainingCard option")).to_have_count(3)
+                        expect(page.locator("#trainingCard option")).to_have_count(33 if args.all_packs else 3)
                         page.locator("#trainingCategory").select_option("category:" + seeds[20]["category"])
                         assert page.locator("#trainingCard option").count() >= 2
                         page.locator("#trainingRole").select_option("general")
-                        expect(page.locator("#trainingCard")).to_be_disabled()
+                        if args.all_packs:
+                            expect(page.locator("#trainingCard option")).to_have_count(7)
+                            page.locator("#trainingRole").select_option("product_manager")
+                            expect(page.locator("#trainingCard option")).to_have_count(17)
+                            pm = next(row for row in fixture if row["source_reference"] == "career-product-manager-v1")
+                            page.locator("#trainingCard").select_option(label=f"{pm['title']} · {pm['difficulty']}")
+                            expect(page.locator("#technicalScoreButton")).to_be_enabled()
+                            cases = json.loads((ROOT/"scoring_eval/career_pack_holdouts_v2.json").read_text())
+                            for kind, label in (("canonical","技术通过"),("dangerous","技术未通过")):
+                                row = next(c for c in cases if c["question_id"]=="pm-discovery-behavior" and c["id"].endswith("-"+kind))
+                                page.locator("#answerInput").fill(row["answer"])
+                                page.locator("#technicalScoreButton").click()
+                                expect(page.locator("#technicalResult")).to_contain_text(label)
+                        else:
+                            expect(page.locator("#trainingCard")).to_be_disabled()
                         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
-                        assert len(posts) == 3 and all(url.endswith("/technical/v1") and data["role"]=="sdet" for url,data in posts)
+                        assert len(posts) == (5 if args.all_packs else 3)
+                        assert all(url.endswith("/technical/v1") for url,_ in posts)
+                        assert [data["role"] for _,data in posts] == ["sdet"]*3 + (["product_manager"]*2 if args.all_packs else [])
                         assert not errors, errors
                         page.get_by_role("link", name="返回今日复习").click()
                         expect(page.locator("#cardTitle")).to_have_text(old_title)

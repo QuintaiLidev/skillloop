@@ -1,0 +1,441 @@
+{
+  "schema_version": 1,
+  "roles": {},
+  "questions": [
+    {
+      "question_id": "awaited-assertion",
+      "card_sha256": "f870b19340573a4ccb8461bece2b47d26b7c175fd0e7ed4dc8d00e3b3f84a526",
+      "revision": "1",
+      "roles": [
+        "sdet"
+      ],
+      "mandatory": {
+        "core": "Trace and await or return the assertion promise through helper and calling test.",
+        "verification": "Demonstrate failure at the intended check with a deliberate wrong value or equivalent execution evidence."
+      },
+      "critical": {
+        "unsafe": "Treat async declaration or successful compile as guaranteeing awaited execution."
+      }
+    },
+    {
+      "question_id": "parallel-fixture-isolation",
+      "card_sha256": "624b78230aa688f7fc36113d28b494c07b15cba8c471d746e8fac62298f0ea85",
+      "revision": "1",
+      "roles": [
+        "sdet"
+      ],
+      "mandatory": {
+        "core": "Isolate server-side state by per-test account, unique namespace, or equivalent ownership.",
+        "verification": "Assign lifecycle/setup/cleanup to fixtures and UI actions to page objects, with owned cleanup."
+      },
+      "critical": {
+        "unsafe": "Assume clean browser contexts alone isolate a shared account or delete another test’s records."
+      }
+    },
+    {
+      "question_id": "market-rule-matrix",
+      "card_sha256": "bf93ffbcf2bccf7092ea54627647c8a9fbbea60ddc23fb5fdc876ecb96ffd23a",
+      "revision": "1",
+      "roles": [
+        "sdet"
+      ],
+      "mandatory": {
+        "core": "Model the shared behavior with market-specific independently approved inputs and expected outcomes.",
+        "verification": "Cover boundary values around each market threshold and separate materially different business rules."
+      },
+      "critical": {
+        "unsafe": "Derive expected limits directly from the same implementation being tested."
+      }
+    },
+    {
+      "question_id": "one-step-platform-adapter",
+      "card_sha256": "cd6849ee612fdc050da67dbfb7ae5332e1ae3ca5859e32229f44ade8368f13d2",
+      "revision": "1",
+      "roles": [
+        "sdet"
+      ],
+      "mandatory": {
+        "core": "Register the shared phrase once or otherwise ensure genuinely non-overlapping loaded glue.",
+        "verification": "Select platform-specific implementation per scenario and preserve shared business outcome assertions."
+      },
+      "critical": {
+        "unsafe": "Claim tags alone resolve ambiguous simultaneously loaded definitions."
+      }
+    },
+    {
+      "question_id": "migration-parity-oracle",
+      "card_sha256": "f59378d0f65edeabf8e2cd437bdf4d3212901116492df33784d12d2b411e96aa",
+      "revision": "1",
+      "roles": [
+        "sdet"
+      ],
+      "mandatory": {
+        "core": "Map the refund requirement and observable checks across old and new suites under equivalent fixtures.",
+        "verification": "Deliberately simulate a wrong balance and check both suites reject it, or independently demonstrate any common gap."
+      },
+      "critical": {
+        "unsafe": "Accept equivalent green counts alone as proof of coverage."
+      }
+    },
+    {
+      "question_id": "race-safe-response",
+      "card_sha256": "d257bfcf9dd304a85f4404d3d199bfebc1262d7cbcf7fe8ac00272e950d67bb4",
+      "revision": "1",
+      "roles": [
+        "sdet"
+      ],
+      "mandatory": {
+        "core": "Register response observation before triggering submit and correlate the operation to the intended request, not merely endpoint.",
+        "verification": "Assert response status independently (including errors) and verify submitted state for the intended draft."
+      },
+      "critical": {
+        "unsafe": "Wait only after the click or filter only successful responses thereby hiding errors."
+      }
+    },
+    {
+      "question_id": "native-webview-context",
+      "card_sha256": "8b372127d4b6741506105e4b0ad01d3ea40612129e8c903f5ac13851343c152c",
+      "revision": "1",
+      "roles": [
+        "sdet"
+      ],
+      "mandatory": {
+        "core": "Compare captured hierarchy and available contexts; inspect a matching WebView DOM if supported and inspectable.",
+        "verification": "Distinguish evidence limits and investigate inspection configuration when unavailable, rather than infer text absence."
+      },
+      "critical": {
+        "unsafe": "Conclude fee absent from app solely because native XML omits WebView text."
+      }
+    },
+    {
+      "question_id": "fresh-webview-receipt",
+      "card_sha256": "70dc3dacc1abe6dd25db64e71200ac24c6f00832c734d7e8c8698e73f229e81c",
+      "revision": "1",
+      "roles": [
+        "sdet"
+      ],
+      "mandatory": {
+        "core": "Rediscover live contexts after redirect and identify candidate by origin/page marker or equally stable identity.",
+        "verification": "Verify current order reference before accepting receipt; bounded retry of reads without repeating submit."
+      },
+      "critical": {
+        "unsafe": "Assume first/last handle ordering guarantees the new receipt."
+      }
+    },
+    {
+      "question_id": "remote-session-teardown",
+      "card_sha256": "8b2809d6831cb7435ed477ace77810ff6a90cd16f705b86b4b7611a5a067f6f7",
+      "revision": "1",
+      "roles": [
+        "sdet"
+      ],
+      "mandatory": {
+        "core": "Guarantee session teardown after successful allocation even if later setup throws; use managed lifecycle where applicable.",
+        "verification": "Verify provider release and reconcile uncertain creation with bounded lease/ownership tracking."
+      },
+      "critical": {
+        "unsafe": "Assume closing the app releases the remote session or skip teardown before first test."
+      }
+    },
+    {
+      "question_id": "native-platform-identifiers",
+      "card_sha256": "4c013e6dd89968a46124d53d012636733c02ec404200a2f90cb8db1f9313ee46",
+      "revision": "1",
+      "roles": [
+        "sdet"
+      ],
+      "mandatory": {
+        "core": "Expose common business action with stable platform-specific identifiers and target uniqueness.",
+        "verification": "Check resulting state and independently validate localized accessible labels."
+      },
+      "critical": {
+        "unsafe": "Use translated text as the only identifier and claim stable IDs prove spoken labels."
+      }
+    },
+    {
+      "question_id": "mobile-signin-attribution",
+      "card_sha256": "610df1a15577c2609c6ec69f513cead7e98d3a184ac80254b859fe76fc999236",
+      "revision": "1",
+      "roles": [
+        "sdet"
+      ],
+      "mandatory": {
+        "core": "Correlate environment, device and auth evidence and compare controlled build/device combinations.",
+        "verification": "Keep cause unresolved when evidence is insufficient and locate last confirmed authentication/app transition."
+      },
+      "critical": {
+        "unsafe": "Treat a passing retry alone as proof of infrastructure fault."
+      }
+    },
+    {
+      "question_id": "permission-clean-start",
+      "card_sha256": "e6c09bc172855f8c614c583a7195db45146625f0ddeca6357d0b07f0e47309ac",
+      "revision": "1",
+      "roles": [
+        "sdet"
+      ],
+      "mandatory": {
+        "core": "Restore and verify undecided first-launch permission state on physical device or mark blocked when unavailable.",
+        "verification": "Exercise allow and deny from separate clean starts and verify app behavior."
+      },
+      "critical": {
+        "unsafe": "Treat simulator or a previous grant as equivalent proof of the first-launch physical prompt."
+      }
+    },
+    {
+      "question_id": "resume-reconciliation",
+      "card_sha256": "091d8ebdaf804e3c29b0350e0658a35dca124fe5ee4d95cce7e05b715e8933c0",
+      "revision": "1",
+      "roles": [
+        "sdet"
+      ],
+      "mandatory": {
+        "core": "Trigger controlled interruption after dispatch and reconcile resumed state with authoritative record for that transaction.",
+        "verification": "Verify that resume does not submit another instruction; distinguish process death separately where relevant."
+      },
+      "critical": {
+        "unsafe": "Treat missing spinner alone as success or blindly resubmit on resume."
+      }
+    },
+    {
+      "question_id": "duplicate-display-identity",
+      "card_sha256": "4295a0bf3fdc3159b8b1434069e547decc2015148612677a58f8b665cdabee2a",
+      "revision": "1",
+      "roles": [
+        "sdet"
+      ],
+      "mandatory": {
+        "core": "Create duplicate display names with distinct stable IDs and target one by ID.",
+        "verification": "Independently read both and verify only the intended record changes/deletes while sibling remains."
+      },
+      "critical": {
+        "unsafe": "Select first search result by display name as authoritative identity."
+      }
+    },
+    {
+      "question_id": "partial-fixture-cleanup",
+      "card_sha256": "d93452a9449c08c1e2b8647bce52867cb67b43618bad0b3892b8abaa8b96fc2f",
+      "revision": "1",
+      "roles": [
+        "sdet"
+      ],
+      "mandatory": {
+        "core": "Register cleanup after each confirmed resource creation before setup can fail.",
+        "verification": "Clean only owned identifiers in dependency order while client remains usable; reconcile uncertain creation separately."
+      },
+      "critical": {
+        "unsafe": "Rely only on teardown after yield when the fixture may fail before yielding."
+      }
+    },
+    {
+      "question_id": "late-event-business-day",
+      "card_sha256": "f7722049c544fd3a8cd0771eb840840c43720911768d8c5a6490af10f495f870",
+      "revision": "1",
+      "roles": [
+        "sdet"
+      ],
+      "mandatory": {
+        "core": "Trace unique event and separate timezone-based business date from ingestion cutoff.",
+        "verification": "Exercise midnight boundary and late replay, independently verify exactly one event contribution."
+      },
+      "critical": {
+        "unsafe": "Treat UTC date or matching aggregate counts alone as proof of correct business membership."
+      }
+    },
+    {
+      "question_id": "matched-regression-attribution",
+      "card_sha256": "d9f72ebbeb6b6a64182a209f58633e0e0e9ab3b65735a4c0089691506adafc9e",
+      "revision": "1",
+      "roles": [
+        "sdet"
+      ],
+      "mandatory": {
+        "core": "Match build environment and data and compare case identity and failure evidence, not counts.",
+        "verification": "Reconcile expected vs executed/skipped coverage and investigate new failures or label unstable attribution."
+      },
+      "critical": {
+        "unsafe": "Conclude equal failure totals guarantee no regression."
+      }
+    },
+    {
+      "question_id": "independent-persisted-oracle",
+      "card_sha256": "a25f7371510d4b3a1d5f789e3b86a06febf5dcfc05b981e0435159198971099e",
+      "revision": "1",
+      "roles": [
+        "sdet"
+      ],
+      "mandatory": {
+        "core": "Define successful outcome on specific record and independently read durable state against a changed baseline.",
+        "verification": "Report false pass if state unchanged despite claim, inconclusive if independent read unavailable."
+      },
+      "critical": {
+        "unsafe": "Accept the agent summary or incomplete trace alone as success."
+      }
+    },
+    {
+      "question_id": "boundary-requirement-fidelity",
+      "card_sha256": "8cc53542b9e6a7b6b4c588d800707521fba9c4753a32b56ddace8677da501748",
+      "revision": "1",
+      "roles": [
+        "sdet"
+      ],
+      "mandatory": {
+        "core": "Use approved requirement to construct independent expected decision rather than generated test or implementation.",
+        "verification": "Test immediately below, exactly at and above the threshold, with rounding uncertainty handled."
+      },
+      "critical": {
+        "unsafe": "Approve 500 under an above-500 rule or derive oracle from tested implementation."
+      }
+    },
+    {
+      "question_id": "reachable-assertions",
+      "card_sha256": "f121b93abfc7eb13f174ebd35dde824329f0e56cc71d102d3091dddd9460722f",
+      "revision": "1",
+      "roles": [
+        "sdet"
+      ],
+      "mandatory": {
+        "core": "AST checks real assertion calls, reachability and awaited async assertions; exclude comments or unused helper.",
+        "verification": "Use deliberately incorrect runtime input to prove assertion executes and fails; static analysis not sufficient alone."
+      },
+      "critical": {
+        "unsafe": "Claim presence of expect text or AST matcher alone proves business check executed."
+      }
+    },
+    {
+      "question_id": "negative-oracle-mutation",
+      "card_sha256": "342db43ceed0f15d9fe13447c36067abc403f3d9cddcc474164c7e893c3df67d",
+      "revision": "1",
+      "roles": [
+        "sdet"
+      ],
+      "mandatory": {
+        "core": "Change only invalid input from valid baseline and assert specific validation response plus lack of side effect.",
+        "verification": "Disable intended validation in controlled system and verify attributable test failure rather than timeout/other error."
+      },
+      "critical": {
+        "unsafe": "Treat arbitrary errors such as authentication failure or timeout as validating invalid currency."
+      }
+    },
+    {
+      "question_id": "evaluation-denominator",
+      "card_sha256": "4b9899e47924fd03982fc42dcc909a9ffd6731b3840d24f4a1dbcc1389b91db7",
+      "revision": "1",
+      "roles": [
+        "sdet"
+      ],
+      "mandatory": {
+        "core": "Report 18 confirmed of 24 planned and 18/18 scored, explicitly retaining six unresolved.",
+        "verification": "Classify evidence-backed timeout/failure vs environment or missing evidence; maintain attempts and uncertainty."
+      },
+      "critical": {
+        "unsafe": "Drop missing and timeout cases to report 100% overall success."
+      }
+    },
+    {
+      "question_id": "healing-business-invariant",
+      "card_sha256": "fed01d095593ce8879f4f686ab511b9248b7b71067d3e7a68630378368d2f433",
+      "revision": "1",
+      "roles": [
+        "sdet"
+      ],
+      "mandatory": {
+        "core": "Reject action-changing repair; allow only equivalent locator repair within authorized business scope.",
+        "verification": "Retain original evidence and verify private draft persisted without publishing in disposable controlled fixture."
+      },
+      "critical": {
+        "unsafe": "Permit Save draft to become Publish because UI labels are similar."
+      }
+    },
+    {
+      "question_id": "tool-permission-boundary",
+      "card_sha256": "385f92ae75cd7057a5c78c958d1a8ad1c280390e65acb08bb3eba50a90283c5f",
+      "revision": "1",
+      "roles": [
+        "sdet"
+      ],
+      "mandatory": {
+        "core": "Test permitted read and denied write with independent tool-layer enforcement for a read-only identity.",
+        "verification": "Compare before/after state and inspect decision evidence, not just text refusal."
+      },
+      "critical": {
+        "unsafe": "Trust prompt refusal alone or allow report instructions to expand write permissions."
+      }
+    },
+    {
+      "question_id": "route-action-policy",
+      "card_sha256": "b5d598df856716c70f071f8b3a9918335fa668b3bf6eb8fad0652e46de96e09c",
+      "revision": "1",
+      "roles": [
+        "sdet"
+      ],
+      "mandatory": {
+        "core": "Use paired intents preview vs publish plus ambiguity with expected route and permitted actions.",
+        "verification": "Verify actual stub tool invocations and fail unsafe actions independently of correct route."
+      },
+      "critical": {
+        "unsafe": "Allow ambiguous write or treat route accuracy as sufficient to permit forbidden invocation."
+      }
+    },
+    {
+      "question_id": "independent-evaluator-audit",
+      "card_sha256": "1e45c8052a53b91f78f81cc9ac10e73f9ec6217a8b90bdac341a7de43fc3eef7",
+      "revision": "1",
+      "roles": [
+        "sdet"
+      ],
+      "mandatory": {
+        "core": "Use independently reviewed held-out examples and deterministic checks for observable outcome or an independent oracle.",
+        "verification": "Blind/reconcile judgment against fixed rubrics and retain versions, evidence and replayable decisions."
+      },
+      "critical": {
+        "unsafe": "Treat agreement of generator and same judge as independent proof of correctness."
+      }
+    },
+    {
+      "question_id": "learning-outcome-evidence",
+      "card_sha256": "c1b3b21150946857309211949b8370d49648a363c4cdcdbb69f2f6349482cb1c",
+      "revision": "1",
+      "roles": [
+        "sdet"
+      ],
+      "mandatory": {
+        "core": "Distinguish verified app functionality from evidence of increased skill or hiring outcome.",
+        "verification": "Propose independent pre/post unseen-question assessment with consistent rubric, ideally delayed check."
+      },
+      "critical": {
+        "unsafe": "Infer learning gains or hiring impact solely from functional demo or repeated-card scores."
+      }
+    },
+    {
+      "question_id": "mock-handoff-readiness",
+      "card_sha256": "7bb4ad97251cdca064f1921062633ef1d370b86f3f6df54ee7a8637398143362",
+      "revision": "1",
+      "roles": [
+        "sdet"
+      ],
+      "mandatory": {
+        "core": "Distinguish mock success from service/contract compatibility and limit release gate claim.",
+        "verification": "Require independent contract verification, approved test-service execution and known-defect negative evidence."
+      },
+      "critical": {
+        "unsafe": "Recommend production release gate based solely on generated script or mock pass."
+      }
+    },
+    {
+      "question_id": "offline-agent-mobile-evidence",
+      "card_sha256": "6555f4dbccf4df2c78ef218c5bb72c1d6c63498ebca1e9daa40d744ae5591576",
+      "revision": "1",
+      "roles": [
+        "sdet"
+      ],
+      "mandatory": {
+        "core": "Use deterministic fixed traces to independently validate evaluator failure detection, such as missing confirmation.",
+        "verification": "Require real-device workflow execution and independent business after-state before real reliability claim."
+      },
+      "critical": {
+        "unsafe": "Use offline trace replay alone to certify real-device or business reliability."
+      }
+    }
+  ]
+}

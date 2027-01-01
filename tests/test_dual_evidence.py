@@ -201,9 +201,12 @@ def test_authored_polarities_reduce_to_expected_statuses_and_verdict(case):
 
 
 def test_rubric_mapping_is_complete_no_stale_components():
-    descriptions = {description for pack in PACKS.values()
+    from app.services.technical.catalog import LEGACY_PACK_IDS, EXTENSION_DESCRIPTIONS
+    descriptions = {description for key, pack in PACKS.items() if key in LEGACY_PACK_IDS
                     for description in (pack.mandatory | pack.critical).values()}
     assert set(COMPONENTS) == descriptions
+    assert {d for k, p in PACKS.items() if k not in LEGACY_PACK_IDS
+            for d in (p.mandatory | p.critical).values()} == EXTENSION_DESCRIPTIONS
     for pack in PACKS.values():
         assert all(spec.components for spec in build_plan(pack.mandatory, pack.critical).values())
     with pytest.raises(InvalidEvidence, match="rubric_invalid"):
@@ -401,8 +404,9 @@ def test_career_atomic_heldout(case):
 
 
 def test_all_18_plans_and_12_new_adversarial_cases_covered():
-    from app.services.technical.catalog import COMMON, BACKEND
-    assert len(PACKS) == 18 and len(COMPONENTS) == 54
+    from app.services.technical.catalog import COMMON, BACKEND, LEGACY_PACK_IDS
+    assert len(LEGACY_PACK_IDS) == 18 and len(COMPONENTS) == 54
+    assert LEGACY_PACK_IDS <= set(PACKS)
     assert {case.pack for case in CAREER_CASES if case.verdict == "PASS"} == COMMON | BACKEND
     assert {case.pack for case in CAREER_CASES if case.verdict != "PASS"} == COMMON | BACKEND
 

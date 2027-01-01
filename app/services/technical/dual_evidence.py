@@ -11,6 +11,7 @@ from typing import Literal, get_args
 from pydantic import ValidationError
 
 from .policy import InvalidEvidence, StrictModel, unique
+from .catalog import EXTENSION_DESCRIPTIONS
 
 
 # These refine the existing immutable rubric descriptions into necessary atomic
@@ -230,6 +231,10 @@ def build_plan(mandatory: dict[str, str], critical: dict[str, str]) -> dict[str,
     for required, criteria in ((True, mandatory), (False, critical)):
         for key, description in criteria.items():
             components = COMPONENTS.get(description)
+            # Reviewed extension criteria are explicit complete propositions.
+            # Do not infer decomposition for arbitrary/unregistered descriptions.
+            if not components and description in EXTENSION_DESCRIPTIONS:
+                components = {"whole": description}
             if not components:
                 raise InvalidEvidence("rubric_invalid")
             plan[key] = CriterionPlan(required, components)

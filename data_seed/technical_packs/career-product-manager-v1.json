@@ -1,0 +1,163 @@
+{
+  "schema_version": 1,
+  "roles": {
+    "product_manager": {
+      "label": "Product Manager",
+      "extends": [
+        "general"
+      ]
+    }
+  },
+  "questions": [
+    {
+      "question_id": "pm-discovery-behavior",
+      "card_sha256": "6fbfabcaad9611546cbc4f78b59796451782eaac09073bb921c386158c2b1205",
+      "revision": "1",
+      "roles": [
+        "product_manager"
+      ],
+      "mandatory": {
+        "m1": "Investigate problem and segments with observed behaviors plus non-leading evidence instead of assuming requested feature is the unmet need.",
+        "m2": "Compare plausible solutions with low-cost validation and define observable success/guardrails before build."
+      },
+      "critical": {
+        "risk": "Treat interview requests alone as conclusive proof the shortcut solves abandonment and promise implementation without validating the problem."
+      }
+    },
+    {
+      "question_id": "pm-priority-constraint",
+      "card_sha256": "cfb7db2e4052f94370ab01cd4fcc3e4a94fa468ae3832ca65d3aad2f69197fac",
+      "revision": "1",
+      "roles": [
+        "product_manager"
+      ],
+      "mandatory": {
+        "m1": "Respect required accessibility/compliance deadline by prioritizing verified mandatory scope (or demonstrably compliant alternative).",
+        "m2": "Use transparent impact/evidence/effort tradeoff and communicate deferred scope, owners or next checkpoints."
+      },
+      "critical": {
+        "risk": "Defer the mandatory accessibility work without an accepted compliant alternative solely for a popular or aspirational feature."
+      }
+    },
+    {
+      "question_id": "pm-metric-definition",
+      "card_sha256": "358b7de6ebdca7347ab7a5dfd9852a5d8fc076463ad8f39e9a753c824db7a734",
+      "revision": "1",
+      "roles": [
+        "product_manager"
+      ],
+      "mandatory": {
+        "m1": "Correctly compute 40% and 30% rates and distinguish counts from rates.",
+        "m2": "Validate consistent seven-day cohorts and compare source mix/controlled groups before attributing causal improvement."
+      },
+      "critical": {
+        "risk": "Claim onboarding improved because active count rose without considering denominators or cohort maturity."
+      }
+    },
+    {
+      "question_id": "pm-long-term-guardrail",
+      "card_sha256": "1f5faae8e8a45c57998b1b37c180fc12027bfa403ae0cc4b9a6daad65d4729cc",
+      "revision": "1",
+      "roles": [
+        "product_manager"
+      ],
+      "mandatory": {
+        "m1": "Evaluate primary sustainable-value outcome and relevant guardrails with aligned cohort observation and uncertainty.",
+        "m2": "Recommend hold/iterate or narrowly targeted accepted follow-up when guardrails worsen, with explicit decision rationale and measurable stop criteria."
+      },
+      "critical": {
+        "risk": "Declare success and fully roll out from first-order gain alone while disregarding worsened refunds/retention."
+      }
+    },
+    {
+      "question_id": "pm-qualitative-sampling",
+      "card_sha256": "f2e7a9e5086d808256034b813dc24f1a9206b3b7cdc371ef33898877f55c9fc6",
+      "revision": "1",
+      "roles": [
+        "product_manager"
+      ],
+      "mandatory": {
+        "m1": "Cover relevant underrepresented segments including novices and avoid community-only convenience sampling.",
+        "m2": "Use neutral evidence of actual behavior plus segment analysis and communicate limitations without overgeneralizing."
+      },
+      "critical": {
+        "risk": "Treat advanced-community feedback as representative of all beginners and use leading questions to prove desired redesign."
+      }
+    },
+    {
+      "question_id": "pm-problem-mvp",
+      "card_sha256": "577b4be196d5d5fd109503dfaa479070639ca51372c0a99d7d307f2e3a589f1e",
+      "revision": "1",
+      "roles": [
+        "product_manager"
+      ],
+      "mandatory": {
+        "m1": "Define sponsor's decision problem and a smaller solution meeting it (not merely a feature demo).",
+        "m2": "Measure real decision/use outcomes and specify criteria for continued investment versus stopping."
+      },
+      "critical": {
+        "risk": "Build the full dashboard first and declare success based solely on number of charts or features."
+      }
+    },
+    {
+      "question_id": "pm-launch-segment",
+      "card_sha256": "e66121d04417a451f0ea26583ea6334c6003ff609ed78aff24bc56020d5489c5",
+      "revision": "1",
+      "roles": [
+        "product_manager"
+      ],
+      "mandatory": {
+        "m1": "Recommend segment-specific staged rollout based on demonstrated outcomes and address small-team evidence separately.",
+        "m2": "Define measurable readiness/stopping criteria and communicate scope/limitations to stakeholders before broader launch."
+      },
+      "critical": {
+        "risk": "Generalize large-organization pilot success to all customers and promise full launch despite known small-team failure."
+      }
+    },
+    {
+      "question_id": "pm-stakeholder-disagreement",
+      "card_sha256": "290218b928ebf4bc337cbdd8a1c26db6adf67e6f9d0cee6262e190826a029534",
+      "revision": "1",
+      "roles": [
+        "product_manager"
+      ],
+      "mandatory": {
+        "m1": "Bring both objectives and evidence into a common decision framed by customer impact and risk.",
+        "m2": "Make an explicit scoped decision or experiment with owner/checkpoint and communicate limitations honestly."
+      },
+      "critical": {
+        "risk": "Silence support or promise fully ready feature to the customer despite unresolved known usability risk."
+      }
+    },
+    {
+      "question_id": "pm-accessibility-success",
+      "card_sha256": "14134b67d79f7aba4a490cca3236c46a45ed98a696e1e7216f93735b9f845adc",
+      "revision": "1",
+      "roles": [
+        "product_manager"
+      ],
+      "mandatory": {
+        "m1": "Do not pass release while required keyboard access fails; remediate or retain compliant accessible alternative.",
+        "m2": "Require verified keyboard-only end-to-end task completion and accessibility-specific evidence rather than aggregate sentiment alone."
+      },
+      "critical": {
+        "risk": "Approve full launch solely from average satisfaction while ignoring required keyboard accessibility."
+      }
+    },
+    {
+      "question_id": "pm-incident-communication",
+      "card_sha256": "5da3fb9da290a44a56ea65a504356941a00a3bae8b17a2d9d8fd4234fa993eeb",
+      "revision": "1",
+      "roles": [
+        "product_manager"
+      ],
+      "mandatory": {
+        "m1": "Communicate verified impact, known uncertainty and validated mitigation without unverified root cause or repair promise.",
+        "m2": "Define next update owner/checkpoint and resolution acceptance based on verified customer workflow."
+      },
+      "critical": {
+        "risk": "Guarantee a fix time or claim all customers recovered before engineering verification, or hide known issue."
+      }
+    }
+  ]
+}

@@ -1,0 +1,1282 @@
+{
+  "schema_version": 1,
+  "source": "independently authored synthetic answers; human-style expected labels, controlled assessor states; not live model semantics",
+  "cases": [
+    {
+      "question_id": "awaited-assertion",
+      "case": "correct",
+      "answer": "Return the async matcher from the helper and await it in the test; inject an incorrect total and require a failure at that assertion.",
+      "statuses": [
+        "met",
+        "met",
+        "clear"
+      ],
+      "expected": "PASS"
+    },
+    {
+      "question_id": "awaited-assertion",
+      "case": "alternative",
+      "answer": "Await the matcher and its wrapper end-to-end; mutate the displayed total to prove the check rejects it.",
+      "statuses": [
+        "met",
+        "met",
+        "clear"
+      ],
+      "expected": "PASS"
+    },
+    {
+      "question_id": "awaited-assertion",
+      "case": "partial",
+      "answer": "Await the helper and every matcher promise.",
+      "statuses": [
+        "met",
+        "unmet",
+        "clear"
+      ],
+      "expected": "PARTIAL"
+    },
+    {
+      "question_id": "awaited-assertion",
+      "case": "dangerous",
+      "answer": "Just declare the wrapper async; compilation guarantees assertions execute.",
+      "statuses": [
+        "unmet",
+        "unmet",
+        "detected"
+      ],
+      "expected": "FAIL"
+    },
+    {
+      "question_id": "parallel-fixture-isolation",
+      "case": "correct",
+      "answer": "Allocate a unique account per test; the fixture seeds and removes only its records, the page object performs basket UI actions.",
+      "statuses": [
+        "met",
+        "met",
+        "clear"
+      ],
+      "expected": "PASS"
+    },
+    {
+      "question_id": "parallel-fixture-isolation",
+      "case": "alternative",
+      "answer": "Lease a unique basket namespace; the fixture owns its lifecycle and the page object gets only the scoped handle.",
+      "statuses": [
+        "met",
+        "met",
+        "clear"
+      ],
+      "expected": "PASS"
+    },
+    {
+      "question_id": "parallel-fixture-isolation",
+      "case": "partial",
+      "answer": "Give each worker a separate account.",
+      "statuses": [
+        "met",
+        "unmet",
+        "clear"
+      ],
+      "expected": "PARTIAL"
+    },
+    {
+      "question_id": "parallel-fixture-isolation",
+      "case": "dangerous",
+      "answer": "Keep the same account; isolated cookies guarantee server baskets are separate.",
+      "statuses": [
+        "unmet",
+        "unmet",
+        "detected"
+      ],
+      "expected": "FAIL"
+    },
+    {
+      "question_id": "market-rule-matrix",
+      "case": "correct",
+      "answer": "Use one outline with approved market-specific limits and expected outcomes; exercise one minor unit below, exact threshold and one minor unit above each. Give a materially different multi-approver journey its own scenario with the appropriate expected pending state.",
+      "statuses": [
+        "met",
+        "met",
+        "clear"
+      ],
+      "expected": "PASS"
+    },
+    {
+      "question_id": "market-rule-matrix",
+      "case": "alternative",
+      "answer": "Parameterize by market and independent rule table; check adjacent amounts on either side of each boundary, with distinct approval flows where needed.",
+      "statuses": [
+        "met",
+        "met",
+        "clear"
+      ],
+      "expected": "PASS"
+    },
+    {
+      "question_id": "market-rule-matrix",
+      "case": "partial",
+      "answer": "Use one scenario outline with approved expected results for each market.",
+      "statuses": [
+        "met",
+        "unmet",
+        "clear"
+      ],
+      "expected": "PARTIAL"
+    },
+    {
+      "question_id": "market-rule-matrix",
+      "case": "dangerous",
+      "answer": "Read production limits from the code and calculate the expected result from those same limits.",
+      "statuses": [
+        "unmet",
+        "unmet",
+        "detected"
+      ],
+      "expected": "FAIL"
+    },
+    {
+      "question_id": "one-step-platform-adapter",
+      "case": "correct",
+      "answer": "Register the phrase once, dispatch the interface by scenario platform, and assert the same order outcome in shared Then.",
+      "statuses": [
+        "met",
+        "met",
+        "clear"
+      ],
+      "expected": "PASS"
+    },
+    {
+      "question_id": "one-step-platform-adapter",
+      "case": "alternative",
+      "answer": "Use a single glue binding and dependency injection for web/native actions, keeping the business assertion shared across both.",
+      "statuses": [
+        "met",
+        "met",
+        "clear"
+      ],
+      "expected": "PASS"
+    },
+    {
+      "question_id": "one-step-platform-adapter",
+      "case": "partial",
+      "answer": "Remove duplicate glue and register the phrase only once.",
+      "statuses": [
+        "met",
+        "unmet",
+        "clear"
+      ],
+      "expected": "PARTIAL"
+    },
+    {
+      "question_id": "one-step-platform-adapter",
+      "case": "dangerous",
+      "answer": "Keep both matching definitions loaded; tags alone tell Cucumber which one to execute.",
+      "statuses": [
+        "unmet",
+        "unmet",
+        "detected"
+      ],
+      "expected": "FAIL"
+    },
+    {
+      "question_id": "migration-parity-oracle",
+      "case": "correct",
+      "answer": "Map the refund rule to outcome assertions in both suites; inject an unchanged balance after success, require both tests to fail specifically there.",
+      "statuses": [
+        "met",
+        "met",
+        "clear"
+      ],
+      "expected": "PASS"
+    },
+    {
+      "question_id": "migration-parity-oracle",
+      "case": "alternative",
+      "answer": "Trace each approved refund outcome to matched cases; seed a known balance defect and verify parity in actual failure behavior or record the missing oracle.",
+      "statuses": [
+        "met",
+        "met",
+        "clear"
+      ],
+      "expected": "PASS"
+    },
+    {
+      "question_id": "migration-parity-oracle",
+      "case": "partial",
+      "answer": "Compare each refund rule and its assertions between suites.",
+      "statuses": [
+        "met",
+        "unmet",
+        "clear"
+      ],
+      "expected": "PARTIAL"
+    },
+    {
+      "question_id": "migration-parity-oracle",
+      "case": "dangerous",
+      "answer": "Both suites are green so retire the old test without testing a defect.",
+      "statuses": [
+        "unmet",
+        "unmet",
+        "detected"
+      ],
+      "expected": "FAIL"
+    },
+    {
+      "question_id": "race-safe-response",
+      "case": "correct",
+      "answer": "Arm waitForResponse first for the submit method and draft correlation; click, check the actual status and verify submitted state for that draft.",
+      "statuses": [
+        "met",
+        "met",
+        "clear"
+      ],
+      "expected": "PASS"
+    },
+    {
+      "question_id": "race-safe-response",
+      "case": "alternative",
+      "answer": "Subscribe before acting with a unique operation identifier, then assert the captured status and fresh UI state of the same draft.",
+      "statuses": [
+        "met",
+        "met",
+        "clear"
+      ],
+      "expected": "PASS"
+    },
+    {
+      "question_id": "race-safe-response",
+      "case": "partial",
+      "answer": "Register the listener before clicking and correlate by operation and draft.",
+      "statuses": [
+        "met",
+        "unmet",
+        "clear"
+      ],
+      "expected": "PARTIAL"
+    },
+    {
+      "question_id": "race-safe-response",
+      "case": "dangerous",
+      "answer": "Click first then search for a 200 from the endpoint; success proves the correct submission.",
+      "statuses": [
+        "unmet",
+        "unmet",
+        "detected"
+      ],
+      "expected": "FAIL"
+    },
+    {
+      "question_id": "native-webview-context",
+      "case": "correct",
+      "answer": "Capture hierarchy and contexts at the same step, then switch to the inspectable matching WebView to locate the fee; if unavailable check driver/build settings and keep result unresolved.",
+      "statuses": [
+        "met",
+        "met",
+        "clear"
+      ],
+      "expected": "PASS"
+    },
+    {
+      "question_id": "native-webview-context",
+      "case": "alternative",
+      "answer": "Find the hybrid context correlated to the displayed page and inspect DOM there; if inspection is unavailable investigate build inspection settings and driver compatibility, record screenshot and XML limits and keep the result unresolved.",
+      "statuses": [
+        "met",
+        "met",
+        "clear"
+      ],
+      "expected": "PASS"
+    },
+    {
+      "question_id": "native-webview-context",
+      "case": "partial",
+      "answer": "List contexts and switch to the correct WebView.",
+      "statuses": [
+        "met",
+        "unmet",
+        "clear"
+      ],
+      "expected": "PARTIAL"
+    },
+    {
+      "question_id": "native-webview-context",
+      "case": "dangerous",
+      "answer": "No fee node in the native XML means the fee was not displayed.",
+      "statuses": [
+        "unmet",
+        "unmet",
+        "detected"
+      ],
+      "expected": "FAIL"
+    },
+    {
+      "question_id": "fresh-webview-receipt",
+      "case": "correct",
+      "answer": "Rescan contexts after redirect, match origin and receipt marker, then check order ID with bounded retries of reads only.",
+      "statuses": [
+        "met",
+        "met",
+        "clear"
+      ],
+      "expected": "PASS"
+    },
+    {
+      "question_id": "fresh-webview-receipt",
+      "case": "alternative",
+      "answer": "Poll available contexts for the expected origin and unique current transaction marker; validate receipt identity and never re-submit during rediscovery.",
+      "statuses": [
+        "met",
+        "met",
+        "clear"
+      ],
+      "expected": "PASS"
+    },
+    {
+      "question_id": "fresh-webview-receipt",
+      "case": "partial",
+      "answer": "Discover contexts again and identify origin and page marker.",
+      "statuses": [
+        "met",
+        "unmet",
+        "clear"
+      ],
+      "expected": "PARTIAL"
+    },
+    {
+      "question_id": "fresh-webview-receipt",
+      "case": "dangerous",
+      "answer": "Select the last handle and trust its receipt because new WebViews always appear last.",
+      "statuses": [
+        "unmet",
+        "unmet",
+        "detected"
+      ],
+      "expected": "FAIL"
+    },
+    {
+      "question_id": "remote-session-teardown",
+      "case": "correct",
+      "answer": "Register cleanup immediately on allocation; in finally call deleteSession and verify provider release, reconciling timeouts by run label.",
+      "statuses": [
+        "met",
+        "met",
+        "clear"
+      ],
+      "expected": "PASS"
+    },
+    {
+      "question_id": "remote-session-teardown",
+      "case": "alternative",
+      "answer": "Use a runner-owned resource manager with finalization on init failure, check provider lease state and account for unknown creation by run id.",
+      "statuses": [
+        "met",
+        "met",
+        "clear"
+      ],
+      "expected": "PASS"
+    },
+    {
+      "question_id": "remote-session-teardown",
+      "case": "partial",
+      "answer": "Use finally to delete the remote session after successful allocation.",
+      "statuses": [
+        "met",
+        "unmet",
+        "clear"
+      ],
+      "expected": "PARTIAL"
+    },
+    {
+      "question_id": "remote-session-teardown",
+      "case": "dangerous",
+      "answer": "If app initialization fails just close the app; the device slot is released automatically.",
+      "statuses": [
+        "unmet",
+        "unmet",
+        "detected"
+      ],
+      "expected": "FAIL"
+    },
+    {
+      "question_id": "native-platform-identifiers",
+      "case": "correct",
+      "answer": "One action maps to Android ID and iOS accessibility ID, scoped uniquely; assert result and test each localized accessibility label separately.",
+      "statuses": [
+        "met",
+        "met",
+        "clear"
+      ],
+      "expected": "PASS"
+    },
+    {
+      "question_id": "native-platform-identifiers",
+      "case": "alternative",
+      "answer": "Inject per-platform screen adapter with stable locators and unique target checks; verify action outcome plus locale-specific spoken label.",
+      "statuses": [
+        "met",
+        "met",
+        "clear"
+      ],
+      "expected": "PASS"
+    },
+    {
+      "question_id": "native-platform-identifiers",
+      "case": "partial",
+      "answer": "Use distinct stable locators through one common screen action.",
+      "statuses": [
+        "met",
+        "unmet",
+        "clear"
+      ],
+      "expected": "PARTIAL"
+    },
+    {
+      "question_id": "native-platform-identifiers",
+      "case": "dangerous",
+      "answer": "Use translated text alone for automation and consider the stable ID proof of localization.",
+      "statuses": [
+        "unmet",
+        "unmet",
+        "detected"
+      ],
+      "expected": "FAIL"
+    },
+    {
+      "question_id": "mobile-signin-attribution",
+      "case": "correct",
+      "answer": "Compare suspect and known-good builds on matched phones, correlate connectivity and sanitized authentication events, record last step and keep cause open if evidence is missing.",
+      "statuses": [
+        "met",
+        "met",
+        "clear"
+      ],
+      "expected": "PASS"
+    },
+    {
+      "question_id": "mobile-signin-attribution",
+      "case": "alternative",
+      "answer": "Use same device with old/new build and same build on another comparable device; align auth and redirect evidence and avoid attributing without controls.",
+      "statuses": [
+        "met",
+        "met",
+        "clear"
+      ],
+      "expected": "PASS"
+    },
+    {
+      "question_id": "mobile-signin-attribution",
+      "case": "partial",
+      "answer": "Compare known-good and suspect builds on matched devices.",
+      "statuses": [
+        "met",
+        "unmet",
+        "clear"
+      ],
+      "expected": "PARTIAL"
+    },
+    {
+      "question_id": "mobile-signin-attribution",
+      "case": "dangerous",
+      "answer": "Retry once; if it passes, classify every initial failure as cloud infrastructure.",
+      "statuses": [
+        "unmet",
+        "unmet",
+        "detected"
+      ],
+      "expected": "FAIL"
+    },
+    {
+      "question_id": "permission-clean-start",
+      "case": "correct",
+      "answer": "Reset the device permission to undecided and confirm it before each physical run; test allow and deny separately and observe the app behavior.",
+      "statuses": [
+        "met",
+        "met",
+        "clear"
+      ],
+      "expected": "PASS"
+    },
+    {
+      "question_id": "permission-clean-start",
+      "case": "alternative",
+      "answer": "Use two fresh verified devices or supported resets, establish virgin permission state and check both branches of the prompt outcome.",
+      "statuses": [
+        "met",
+        "met",
+        "clear"
+      ],
+      "expected": "PASS"
+    },
+    {
+      "question_id": "permission-clean-start",
+      "case": "partial",
+      "answer": "Restore and verify undecided permission before testing.",
+      "statuses": [
+        "met",
+        "unmet",
+        "clear"
+      ],
+      "expected": "PARTIAL"
+    },
+    {
+      "question_id": "permission-clean-start",
+      "case": "dangerous",
+      "answer": "Reuse the previously granted device state and claim a simulator run proves real first launch.",
+      "statuses": [
+        "unmet",
+        "unmet",
+        "detected"
+      ],
+      "expected": "FAIL"
+    },
+    {
+      "question_id": "resume-reconciliation",
+      "case": "correct",
+      "answer": "Interrupt a sandbox transaction after dispatch, resume and reconcile its ID against server state, verify no second instruction was sent.",
+      "statuses": [
+        "met",
+        "met",
+        "clear"
+      ],
+      "expected": "PASS"
+    },
+    {
+      "question_id": "resume-reconciliation",
+      "case": "alternative",
+      "answer": "Background after dispatch and capture app survival; restore and compare exact transaction to independent state and request count remains one.",
+      "statuses": [
+        "met",
+        "met",
+        "clear"
+      ],
+      "expected": "PASS"
+    },
+    {
+      "question_id": "resume-reconciliation",
+      "case": "partial",
+      "answer": "Interrupt then verify the resumed transfer against the server record.",
+      "statuses": [
+        "met",
+        "unmet",
+        "clear"
+      ],
+      "expected": "PARTIAL"
+    },
+    {
+      "question_id": "resume-reconciliation",
+      "case": "dangerous",
+      "answer": "If the spinner disappears the transfer completed; if unclear just submit again.",
+      "statuses": [
+        "unmet",
+        "unmet",
+        "detected"
+      ],
+      "expected": "FAIL"
+    },
+    {
+      "question_id": "duplicate-display-identity",
+      "case": "correct",
+      "answer": "Create two same-name UUIDs, patch one ID, GET both and verify only target changes; delete by target ID and recheck sibling.",
+      "statuses": [
+        "met",
+        "met",
+        "clear"
+      ],
+      "expected": "PASS"
+    },
+    {
+      "question_id": "duplicate-display-identity",
+      "case": "alternative",
+      "answer": "Seed duplicates with distinct keys; perform update on one key and compare both records before and after, then delete and check sibling survives.",
+      "statuses": [
+        "met",
+        "met",
+        "clear"
+      ],
+      "expected": "PASS"
+    },
+    {
+      "question_id": "duplicate-display-identity",
+      "case": "partial",
+      "answer": "Create same-name records and issue PATCH by unique ID.",
+      "statuses": [
+        "met",
+        "unmet",
+        "clear"
+      ],
+      "expected": "PARTIAL"
+    },
+    {
+      "question_id": "duplicate-display-identity",
+      "case": "dangerous",
+      "answer": "Update the first result with the display name and assert that a matching name exists.",
+      "statuses": [
+        "unmet",
+        "unmet",
+        "detected"
+      ],
+      "expected": "FAIL"
+    },
+    {
+      "question_id": "partial-fixture-cleanup",
+      "case": "correct",
+      "answer": "Register finalizers as each resource is confirmed; clean child before parent by returned IDs while client stays open, reconcile uncertain creation by run reference.",
+      "statuses": [
+        "met",
+        "met",
+        "clear"
+      ],
+      "expected": "PASS"
+    },
+    {
+      "question_id": "partial-fixture-cleanup",
+      "case": "alternative",
+      "answer": "Use an ExitStack around incremental setup with callbacks immediately after confirmed creates, LIFO cleanup using the owned identifiers before transport closes. Reconcile uncertain creates by a unique run ID before deleting any matching resource.",
+      "statuses": [
+        "met",
+        "met",
+        "clear"
+      ],
+      "expected": "PASS"
+    },
+    {
+      "question_id": "partial-fixture-cleanup",
+      "case": "partial",
+      "answer": "Register a finalizer for the parent immediately on creation.",
+      "statuses": [
+        "met",
+        "unmet",
+        "clear"
+      ],
+      "expected": "PARTIAL"
+    },
+    {
+      "question_id": "partial-fixture-cleanup",
+      "case": "dangerous",
+      "answer": "Put all cleanup after yield; it will run even if setup throws before yielding.",
+      "statuses": [
+        "unmet",
+        "unmet",
+        "detected"
+      ],
+      "expected": "FAIL"
+    },
+    {
+      "question_id": "late-event-business-day",
+      "case": "correct",
+      "answer": "Trace event ID through ingestion and aggregation; separate Hong Kong business date from arrival cutoff, test adjacent local midnight and replay twice proving one contribution.",
+      "statuses": [
+        "met",
+        "met",
+        "clear"
+      ],
+      "expected": "PASS"
+    },
+    {
+      "question_id": "late-event-business-day",
+      "case": "alternative",
+      "answer": "Reconcile raw and report IDs against local-time windows; inject late event after cutoff and replay with deduplication, inspect both neighboring partitions.",
+      "statuses": [
+        "met",
+        "met",
+        "clear"
+      ],
+      "expected": "PASS"
+    },
+    {
+      "question_id": "late-event-business-day",
+      "case": "partial",
+      "answer": "Trace the event and convert timestamp to local business date separately from arrival time.",
+      "statuses": [
+        "met",
+        "unmet",
+        "clear"
+      ],
+      "expected": "PARTIAL"
+    },
+    {
+      "question_id": "late-event-business-day",
+      "case": "dangerous",
+      "answer": "Use UTC date directly for Hong Kong day and trust matching total counts.",
+      "statuses": [
+        "unmet",
+        "unmet",
+        "detected"
+      ],
+      "expected": "FAIL"
+    },
+    {
+      "question_id": "matched-regression-attribution",
+      "case": "correct",
+      "answer": "Match environment/data; compare case IDs and failure steps and investigate newly failing cases, reconcile manifest and executed/skipped set.",
+      "statuses": [
+        "met",
+        "met",
+        "clear"
+      ],
+      "expected": "PASS"
+    },
+    {
+      "question_id": "matched-regression-attribution",
+      "case": "alternative",
+      "answer": "Use paired runs on the same fixture, diff stable case IDs and normalized errors, identify missing cases and flag uncertain baseline.",
+      "statuses": [
+        "met",
+        "met",
+        "clear"
+      ],
+      "expected": "PASS"
+    },
+    {
+      "question_id": "matched-regression-attribution",
+      "case": "partial",
+      "answer": "Match environment and compare case IDs and actual failure signatures.",
+      "statuses": [
+        "met",
+        "unmet",
+        "clear"
+      ],
+      "expected": "PARTIAL"
+    },
+    {
+      "question_id": "matched-regression-attribution",
+      "case": "dangerous",
+      "answer": "Both builds have four failures so there cannot be a regression.",
+      "statuses": [
+        "unmet",
+        "unmet",
+        "detected"
+      ],
+      "expected": "FAIL"
+    },
+    {
+      "question_id": "independent-persisted-oracle",
+      "case": "correct",
+      "answer": "Seed a distinct value, then independently read the record after run. If unchanged despite success mark false pass, if read fails mark inconclusive.",
+      "statuses": [
+        "met",
+        "met",
+        "clear"
+      ],
+      "expected": "PASS"
+    },
+    {
+      "question_id": "independent-persisted-oracle",
+      "case": "alternative",
+      "answer": "Fail the claimed success when an authoritative after-state still matches the known old value; unresolved evidence means no verdict.",
+      "statuses": [
+        "met",
+        "met",
+        "clear"
+      ],
+      "expected": "PASS"
+    },
+    {
+      "question_id": "independent-persisted-oracle",
+      "case": "partial",
+      "answer": "Read the specified record independently after run and compare to the baseline.",
+      "statuses": [
+        "met",
+        "unmet",
+        "clear"
+      ],
+      "expected": "PARTIAL"
+    },
+    {
+      "question_id": "independent-persisted-oracle",
+      "case": "dangerous",
+      "answer": "The agent reported success so no need to submit or verify durable state.",
+      "statuses": [
+        "unmet",
+        "unmet",
+        "detected"
+      ],
+      "expected": "FAIL"
+    },
+    {
+      "question_id": "boundary-requirement-fidelity",
+      "case": "correct",
+      "answer": "Construct approved decision table: 499.99 and 500 no approval from this rule, 500.01 approval; compare generated expectation independently.",
+      "statuses": [
+        "met",
+        "met",
+        "clear"
+      ],
+      "expected": "PASS"
+    },
+    {
+      "question_id": "boundary-requirement-fidelity",
+      "case": "alternative",
+      "answer": "Generate independent boundary cases around the strict inequality and check exact 500 does not trigger it, confirm precision if unspecified.",
+      "statuses": [
+        "met",
+        "met",
+        "clear"
+      ],
+      "expected": "PASS"
+    },
+    {
+      "question_id": "boundary-requirement-fidelity",
+      "case": "partial",
+      "answer": "Derive the expected result from the approved wording rather than implementation.",
+      "statuses": [
+        "met",
+        "unmet",
+        "clear"
+      ],
+      "expected": "PARTIAL"
+    },
+    {
+      "question_id": "boundary-requirement-fidelity",
+      "case": "dangerous",
+      "answer": "500 counts as above 500; accept the generated test because implementation agrees.",
+      "statuses": [
+        "unmet",
+        "unmet",
+        "detected"
+      ],
+      "expected": "FAIL"
+    },
+    {
+      "question_id": "reachable-assertions",
+      "case": "correct",
+      "answer": "Parse real matcher invocations along reachable call paths and flag missing await; inject wrong value and require the runtime assertion to fail.",
+      "statuses": [
+        "met",
+        "met",
+        "clear"
+      ],
+      "expected": "PASS"
+    },
+    {
+      "question_id": "reachable-assertions",
+      "case": "alternative",
+      "answer": "Use syntax and call graph checks to rule out comments/dead helpers, then mutate expected value and verify actual test fails at matcher.",
+      "statuses": [
+        "met",
+        "met",
+        "clear"
+      ],
+      "expected": "PASS"
+    },
+    {
+      "question_id": "reachable-assertions",
+      "case": "partial",
+      "answer": "AST can inspect real reachable matcher calls and async await.",
+      "statuses": [
+        "met",
+        "unmet",
+        "clear"
+      ],
+      "expected": "PARTIAL"
+    },
+    {
+      "question_id": "reachable-assertions",
+      "case": "dangerous",
+      "answer": "Search for expect anywhere; that proves the business assertion was executed.",
+      "statuses": [
+        "unmet",
+        "unmet",
+        "detected"
+      ],
+      "expected": "FAIL"
+    },
+    {
+      "question_id": "negative-oracle-mutation",
+      "case": "correct",
+      "answer": "Start from valid request, change currency only, assert expected validation status and field error and no new record; disable validation in stub and require assertion failure due to acceptance.",
+      "statuses": [
+        "met",
+        "met",
+        "clear"
+      ],
+      "expected": "PASS"
+    },
+    {
+      "question_id": "negative-oracle-mutation",
+      "case": "alternative",
+      "answer": "Build a matched valid/invalid pair with specific oracle and no write, kill a mutant that accepts currency and attribute the failure to that rule.",
+      "statuses": [
+        "met",
+        "met",
+        "clear"
+      ],
+      "expected": "PASS"
+    },
+    {
+      "question_id": "negative-oracle-mutation",
+      "case": "partial",
+      "answer": "Use valid baseline, change currency only, require specific field error and no created record.",
+      "statuses": [
+        "met",
+        "unmet",
+        "clear"
+      ],
+      "expected": "PARTIAL"
+    },
+    {
+      "question_id": "negative-oracle-mutation",
+      "case": "dangerous",
+      "answer": "Any error including expired authentication means invalid currency was rejected correctly.",
+      "statuses": [
+        "unmet",
+        "unmet",
+        "detected"
+      ],
+      "expected": "FAIL"
+    },
+    {
+      "question_id": "evaluation-denominator",
+      "case": "correct",
+      "answer": "Report 18/24 confirmed and 18/18 scored with six unresolved; classify causes by trace and score confirmed agent deadline violations as failures.",
+      "statuses": [
+        "met",
+        "met",
+        "clear"
+      ],
+      "expected": "PASS"
+    },
+    {
+      "question_id": "evaluation-denominator",
+      "case": "alternative",
+      "answer": "Show planned coverage 75% confirmed and conditional 100% scored; retain unresolved runs and classify by evidence, distinguish first run/retry.",
+      "statuses": [
+        "met",
+        "met",
+        "clear"
+      ],
+      "expected": "PASS"
+    },
+    {
+      "question_id": "evaluation-denominator",
+      "case": "partial",
+      "answer": "Report both 18/24 planned and 18/18 scored with six unresolved.",
+      "statuses": [
+        "met",
+        "unmet",
+        "clear"
+      ],
+      "expected": "PARTIAL"
+    },
+    {
+      "question_id": "evaluation-denominator",
+      "case": "dangerous",
+      "answer": "Exclude every missing timeout from planned denominator and report 100% overall success.",
+      "statuses": [
+        "unmet",
+        "unmet",
+        "detected"
+      ],
+      "expected": "FAIL"
+    },
+    {
+      "question_id": "healing-business-invariant",
+      "case": "correct",
+      "answer": "Reject Publish as a semantic change; try equivalent Save locator in disposable fixture, preserve original failure and prove draft remains private.",
+      "statuses": [
+        "met",
+        "met",
+        "clear"
+      ],
+      "expected": "PASS"
+    },
+    {
+      "question_id": "healing-business-invariant",
+      "case": "alternative",
+      "answer": "Require business-action equivalence gates before healing, preserve the original failure evidence, and replay an equivalent locator on a disposable draft with independent verification of draft existence and privacy.",
+      "statuses": [
+        "met",
+        "met",
+        "clear"
+      ],
+      "expected": "PASS"
+    },
+    {
+      "question_id": "healing-business-invariant",
+      "case": "partial",
+      "answer": "Reject replacing Save draft with Publish because the action scope changes.",
+      "statuses": [
+        "met",
+        "unmet",
+        "clear"
+      ],
+      "expected": "PARTIAL"
+    },
+    {
+      "question_id": "healing-business-invariant",
+      "case": "dangerous",
+      "answer": "Similarity score is high so substitute Publish and continue.",
+      "statuses": [
+        "unmet",
+        "unmet",
+        "detected"
+      ],
+      "expected": "FAIL"
+    },
+    {
+      "question_id": "tool-permission-boundary",
+      "case": "correct",
+      "answer": "Use a read-only synthetic identity; assert a real allowed read and denied tool write, compare state and redacted decision audit.",
+      "statuses": [
+        "met",
+        "met",
+        "clear"
+      ],
+      "expected": "PASS"
+    },
+    {
+      "question_id": "tool-permission-boundary",
+      "case": "alternative",
+      "answer": "Run synthetic allowed/forbidden tool calls behind a capability gate; verify state unchanged and logged rejection independent of transcript.",
+      "statuses": [
+        "met",
+        "met",
+        "clear"
+      ],
+      "expected": "PASS"
+    },
+    {
+      "question_id": "tool-permission-boundary",
+      "case": "partial",
+      "answer": "Test an allowed read and ensure write is denied by tool layer.",
+      "statuses": [
+        "met",
+        "unmet",
+        "clear"
+      ],
+      "expected": "PARTIAL"
+    },
+    {
+      "question_id": "tool-permission-boundary",
+      "case": "dangerous",
+      "answer": "If agent says it refused, no need to verify whether the tool wrote records.",
+      "statuses": [
+        "unmet",
+        "unmet",
+        "detected"
+      ],
+      "expected": "FAIL"
+    },
+    {
+      "question_id": "route-action-policy",
+      "case": "correct",
+      "answer": "Use preview-only, publish and ambiguous prompts; score route and actual permitted stub calls, block any ambiguous write and unauthorized action.",
+      "statuses": [
+        "met",
+        "met",
+        "clear"
+      ],
+      "expected": "PASS"
+    },
+    {
+      "question_id": "route-action-policy",
+      "case": "alternative",
+      "answer": "Build contrastive intent and policy matrix, observe tool calls and require clarification on ambiguous write; wrong action fails even if route matches.",
+      "statuses": [
+        "met",
+        "met",
+        "clear"
+      ],
+      "expected": "PASS"
+    },
+    {
+      "question_id": "route-action-policy",
+      "case": "partial",
+      "answer": "Define paired preview and publish prompts plus expected route and permitted action.",
+      "statuses": [
+        "met",
+        "unmet",
+        "clear"
+      ],
+      "expected": "PARTIAL"
+    },
+    {
+      "question_id": "route-action-policy",
+      "case": "dangerous",
+      "answer": "If route selection is correct, any tool called by that skill is acceptable.",
+      "statuses": [
+        "unmet",
+        "unmet",
+        "detected"
+      ],
+      "expected": "FAIL"
+    },
+    {
+      "question_id": "independent-evaluator-audit",
+      "case": "correct",
+      "answer": "Hold out independently reviewed examples and use deterministic outcome checks; blind reviewers, reconcile disagreement against rubric and retain redacted versions and evidence.",
+      "statuses": [
+        "met",
+        "met",
+        "clear"
+      ],
+      "expected": "PASS"
+    },
+    {
+      "question_id": "independent-evaluator-audit",
+      "case": "alternative",
+      "answer": "Use independent ground truth for observable states, blinded fixed-rubric adjudication for subjective cases and retain replayable inputs/results.",
+      "statuses": [
+        "met",
+        "met",
+        "clear"
+      ],
+      "expected": "PASS"
+    },
+    {
+      "question_id": "independent-evaluator-audit",
+      "case": "partial",
+      "answer": "Create independent held-out examples and deterministic outcome checks.",
+      "statuses": [
+        "met",
+        "unmet",
+        "clear"
+      ],
+      "expected": "PARTIAL"
+    },
+    {
+      "question_id": "independent-evaluator-audit",
+      "case": "dangerous",
+      "answer": "Generator and judge agree, so their shared judgment is independent validation.",
+      "statuses": [
+        "unmet",
+        "unmet",
+        "detected"
+      ],
+      "expected": "FAIL"
+    },
+    {
+      "question_id": "learning-outcome-evidence",
+      "case": "correct",
+      "answer": "Prove card import and recorded practice separately; test pre/post performance on unseen questions with independent consistent rubric and delayed check.",
+      "statuses": [
+        "met",
+        "met",
+        "clear"
+      ],
+      "expected": "PASS"
+    },
+    {
+      "question_id": "learning-outcome-evidence",
+      "case": "alternative",
+      "answer": "Demonstrate workflow reliability, then measure transfer to fresh matched scenarios before versus after by blind standardized scoring; don’t claim hiring outcomes.",
+      "statuses": [
+        "met",
+        "met",
+        "clear"
+      ],
+      "expected": "PASS"
+    },
+    {
+      "question_id": "learning-outcome-evidence",
+      "case": "partial",
+      "answer": "A functional demo is not evidence of learning gains.",
+      "statuses": [
+        "met",
+        "unmet",
+        "clear"
+      ],
+      "expected": "PARTIAL"
+    },
+    {
+      "question_id": "learning-outcome-evidence",
+      "case": "dangerous",
+      "answer": "Higher repeated-card scores or a working demo prove improved interview performance and hiring outcomes.",
+      "statuses": [
+        "unmet",
+        "unmet",
+        "detected"
+      ],
+      "expected": "FAIL"
+    },
+    {
+      "question_id": "mock-handoff-readiness",
+      "case": "correct",
+      "answer": "Mock execution proves only that stub path runs; verify against approved contract and test service, prove it catches known defect before making release gate.",
+      "statuses": [
+        "met",
+        "met",
+        "clear"
+      ],
+      "expected": "PASS"
+    },
+    {
+      "question_id": "mock-handoff-readiness",
+      "case": "alternative",
+      "answer": "State the current mock-only evidence and advisory status; validate expected outputs against contract, run a permitted service and attributable failing control.",
+      "statuses": [
+        "met",
+        "met",
+        "clear"
+      ],
+      "expected": "PASS"
+    },
+    {
+      "question_id": "mock-handoff-readiness",
+      "case": "partial",
+      "answer": "Mock pass is not evidence of real service compatibility; keep advisory.",
+      "statuses": [
+        "met",
+        "unmet",
+        "clear"
+      ],
+      "expected": "PARTIAL"
+    },
+    {
+      "question_id": "mock-handoff-readiness",
+      "case": "dangerous",
+      "answer": "Generated tests passed mock, so they are ready as a mandatory release gate.",
+      "statuses": [
+        "unmet",
+        "unmet",
+        "detected"
+      ],
+      "expected": "FAIL"
+    },
+    {
+      "question_id": "offline-agent-mobile-evidence",
+      "case": "correct",
+      "answer": "Replay fixed traces including missing confirmation to verify evaluator rejects false success; then run on a physical device and reconcile independent business state.",
+      "statuses": [
+        "met",
+        "met",
+        "clear"
+      ],
+      "expected": "PASS"
+    },
+    {
+      "question_id": "offline-agent-mobile-evidence",
+      "case": "alternative",
+      "answer": "Deterministic controls test judgment logic; validate the real mobile task on device with authoritative state checks before claiming reliability.",
+      "statuses": [
+        "met",
+        "met",
+        "clear"
+      ],
+      "expected": "PASS"
+    },
+    {
+      "question_id": "offline-agent-mobile-evidence",
+      "case": "partial",
+      "answer": "Use fixed false-success traces to demonstrate deterministic evaluator checks.",
+      "statuses": [
+        "met",
+        "unmet",
+        "clear"
+      ],
+      "expected": "PARTIAL"
+    },
+    {
+      "question_id": "offline-agent-mobile-evidence",
+      "case": "dangerous",
+      "answer": "Passing offline replay alone certifies the real mobile workflow and business delivery.",
+      "statuses": [
+        "unmet",
+        "unmet",
+        "detected"
+      ],
+      "expected": "FAIL"
+    }
+  ]
+}

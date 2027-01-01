@@ -1,0 +1,306 @@
+[
+  {
+    "title": "A slow dependency consumes the whole deadline",
+    "category": "project_explanation",
+    "difficulty": "hard",
+    "question_type": "subjective",
+    "core_knowledge": "timeouts, reliability",
+    "question": "An endpoint has a 700ms customer deadline. Its downstream dependency sometimes takes 650ms, and retrying it twice can extend the request to seconds. Design the deadline propagation and retry policy.",
+    "reference_answer": "Budget time for all hops, propagate absolute deadline or remaining time, give each downstream attempt a bounded timeout and cancel when budget exhausted. Retry only safe/transient operations within remaining time, with capped jitter and no nested amplification.",
+    "scoring_rules": {},
+    "tags": [
+      "career",
+      "layer-backend",
+      "pack-v2",
+      "rubric:http-deadline-budget@1",
+      "timeouts",
+      "reliability"
+    ],
+    "source_reference": "career-backend-v2"
+  },
+  {
+    "title": "A retry policy makes an outage worse",
+    "category": "project_explanation",
+    "difficulty": "medium",
+    "question_type": "subjective",
+    "core_knowledge": "resilience, retries",
+    "question": "During a 503 outage, hundreds of clients retry at the same fixed interval and the recovering service repeatedly collapses. What should change and how would you know recovery is safe?",
+    "reference_answer": "Bound retries with exponential backoff and jitter, retry only eligible failures, honor Retry-After where applicable, and cap global retry load or open a circuit. Observe successful rate, latency, retry traffic and error saturation against baseline; ramp recovery gradually.",
+    "scoring_rules": {},
+    "tags": [
+      "career",
+      "layer-backend",
+      "pack-v2",
+      "rubric:retry-storm@1",
+      "resilience",
+      "retries"
+    ],
+    "source_reference": "career-backend-v2"
+  },
+  {
+    "title": "Database connections are all occupied",
+    "category": "project_explanation",
+    "difficulty": "medium",
+    "question_type": "subjective",
+    "core_knowledge": "database, observability",
+    "question": "A service with a 20-connection pool stops serving requests despite CPU being low. It handles external HTTP requests inside DB transactions and pools wait up to 30 seconds. How would you diagnose and repair?",
+    "reference_answer": "Measure checkout wait, active connections, transaction duration, lock and slow-query data. Keep transactions short; move slow external work outside transactions if transactional correctness remains intact, close connections reliably and bound pool waiting. Load test throughput and timeout behavior.",
+    "scoring_rules": {},
+    "tags": [
+      "career",
+      "layer-backend",
+      "pack-v2",
+      "rubric:pool-exhaustion@1",
+      "database",
+      "observability"
+    ],
+    "source_reference": "career-backend-v2"
+  },
+  {
+    "title": "A selective query still sorts millions of rows",
+    "category": "sql",
+    "difficulty": "hard",
+    "question_type": "subjective",
+    "core_knowledge": "database, indexes",
+    "question": "A query lists the latest paid orders for one customer ordered by created_at and id. Rows are large and many customers exist. Explain a defensible indexing approach and how to verify it.",
+    "reference_answer": "Consider a composite index matching equality on customer/status and ordering by created_at/id DESC, with a unique tie breaker; evaluate selective row reads, sort elimination, write cost and actual query plan. Partial index on paid rows can be appropriate if supported and stable.",
+    "scoring_rules": {},
+    "tags": [
+      "career",
+      "layer-backend",
+      "pack-v2",
+      "rubric:indexed-query-order@1",
+      "database",
+      "indexes"
+    ],
+    "source_reference": "career-backend-v2"
+  },
+  {
+    "title": "Two requests reserve the final seat",
+    "category": "real_business_case",
+    "difficulty": "hard",
+    "question_type": "subjective",
+    "core_knowledge": "transactions, concurrency",
+    "question": "Two transactions read available=1 and both attempt to reserve the final seat. The invariant is never more than capacity reservations. How would you prevent overselling and test it?",
+    "reference_answer": "Enforce capacity at write with atomic conditional decrement and check affected rows, or lock the resource in a transaction, or sufficiently isolated serializable transaction with retry. Reservation and stock change commit atomically. Run concurrent attempts and verify only one successful reservation and final stock.",
+    "scoring_rules": {},
+    "tags": [
+      "career",
+      "layer-backend",
+      "pack-v2",
+      "rubric:unique-booking-race@1",
+      "transactions",
+      "concurrency"
+    ],
+    "source_reference": "career-backend-v2"
+  },
+  {
+    "title": "Two transfers lock accounts in opposite order",
+    "category": "project_explanation",
+    "difficulty": "medium",
+    "question_type": "subjective",
+    "core_knowledge": "transactions, concurrency",
+    "question": "Two operations update account A then B and B then A. Database reports deadlocks; balances must remain consistent. What do you change?",
+    "reference_answer": "Acquire locks in a deterministic order, minimize transaction duration, and handle DB deadlock/serialization abort by retrying the entire rolled-back unit of work with bounded backoff where safe. Check balance conservation and exactly one committed business effect.",
+    "scoring_rules": {},
+    "tags": [
+      "career",
+      "layer-backend",
+      "pack-v2",
+      "rubric:transaction-deadlock@1",
+      "transactions",
+      "concurrency"
+    ],
+    "source_reference": "career-backend-v2"
+  },
+  {
+    "title": "A just-created item vanishes on the next read",
+    "category": "real_business_case",
+    "difficulty": "medium",
+    "question_type": "subjective",
+    "core_knowledge": "replication, consistency",
+    "question": "A client creates an item and gets 201. Immediately querying its detail from an asynchronous read replica returns not found. Product requires the author's read-after-write to see it. What options satisfy this?",
+    "reference_answer": "For causally dependent reads route to the primary, or use a session commit position/token and read only a replica that has reached it; time-bound wait or primary fallback. Monitor lag and test immediate post-write visibility. Avoid arbitrary sleep and 404 misinterpretation.",
+    "scoring_rules": {},
+    "tags": [
+      "career",
+      "layer-backend",
+      "pack-v2",
+      "rubric:read-replica-lag@1",
+      "replication",
+      "consistency"
+    ],
+    "source_reference": "career-backend-v2"
+  },
+  {
+    "title": "One tenant consumes the shared quota",
+    "category": "real_business_case",
+    "difficulty": "medium",
+    "question_type": "subjective",
+    "core_knowledge": "rate-limiting, multi-tenant",
+    "question": "A public API has global capacity 1000 requests/sec. A burst from one authenticated tenant starves other tenants. Need fair service and bounded total load across multiple instances. What would you design?",
+    "reference_answer": "Apply distributed per-tenant quotas plus a global admission cap, using an atomic shared limiter or equivalent coordinated capacity; identify tenant from trusted identity, choose fair bursts and return explicit throttling. Measure rejection and latency by tenant and total service utilization.",
+    "scoring_rules": {},
+    "tags": [
+      "career",
+      "layer-backend",
+      "pack-v2",
+      "rubric:rate-limit-tenant@1",
+      "rate-limiting",
+      "multi-tenant"
+    ],
+    "source_reference": "career-backend-v2"
+  },
+  {
+    "title": "An authentic webhook is replayed later",
+    "category": "real_business_case",
+    "difficulty": "hard",
+    "question_type": "subjective",
+    "core_knowledge": "security, webhooks",
+    "question": "A payment provider signs webhook bytes and sends a timestamp and event ID. An attacker can replay a captured valid request without altering it. What acceptance rules prevent unauthorized or duplicate effects?",
+    "reference_answer": "Verify the provider signature over exact raw signed payload and timestamp with constant-time comparison and secret rotation policy; enforce a bounded timestamp window and atomically deduplicate stable event IDs with business effects. Verify tamper and replay behavior.",
+    "scoring_rules": {},
+    "tags": [
+      "career",
+      "layer-backend",
+      "pack-v2",
+      "rubric:webhook-signature-replay@1",
+      "security",
+      "webhooks"
+    ],
+    "source_reference": "career-backend-v2"
+  },
+  {
+    "title": "A credential must rotate without interruption",
+    "category": "project_explanation",
+    "difficulty": "medium",
+    "question_type": "subjective",
+    "core_knowledge": "security, operations",
+    "question": "Several legitimate service instances use an old API key; the issuer supports two active keys at once. A new key must replace it while avoiding downtime and unnecessary exposure. Plan rotation and validation.",
+    "reference_answer": "Create a scoped new credential through standard secret storage, roll it out without logging or committing values, verify new-key usage and health across all instances, then revoke the old key after confirming no legitimate usage and test it fails. Limit overlap and plan rollback before revocation.",
+    "scoring_rules": {},
+    "tags": [
+      "career",
+      "layer-backend",
+      "pack-v2",
+      "rubric:secret-rotation-overlap@1",
+      "security",
+      "operations"
+    ],
+    "source_reference": "career-backend-v2"
+  },
+  {
+    "title": "A profile-image upload crosses a trust boundary",
+    "category": "real_business_case",
+    "difficulty": "medium",
+    "question_type": "subjective",
+    "core_knowledge": "validation, security",
+    "question": "An image endpoint accepts JPEG and PNG up to 5MB. Clients can rename arbitrary files or lie about Content-Type. Files are later served to customers. What server-side validation/storage policy is needed?",
+    "reference_answer": "Bound bytes and decoded image dimensions, identify and decode allowed formats rather than trusting extension/header, reject malformed or decompression-bomb inputs, store under generated safe IDs outside executable paths with correct non-executable serving policy. Test mismatched content, size and malformed files.",
+    "scoring_rules": {},
+    "tags": [
+      "career",
+      "layer-backend",
+      "pack-v2",
+      "rubric:upload-validation-boundary@1",
+      "validation",
+      "security"
+    ],
+    "source_reference": "career-backend-v2"
+  },
+  {
+    "title": "Adding a status breaks older consumers",
+    "category": "project_explanation",
+    "difficulty": "medium",
+    "question_type": "subjective",
+    "core_knowledge": "api-contract, compatibility",
+    "question": "Version 1 order responses define status as pending or completed only. An old mobile client treats any unknown value as fatal. A new cancelled state is required. How deliver without breaking old clients?",
+    "reference_answer": "Make compatibility explicit: do not emit the new enum to incompatible v1 clients; version contract or add opt-in negotiated field/API, preserving accurate old semantics without falsely mapping cancelled to completed. Test actual old and new consumers and staged rollout.",
+    "scoring_rules": {},
+    "tags": [
+      "career",
+      "layer-backend",
+      "pack-v2",
+      "rubric:api-breaking-enum@1",
+      "api-contract",
+      "compatibility"
+    ],
+    "source_reference": "career-backend-v2"
+  },
+  {
+    "title": "A new process accepts traffic before ready",
+    "category": "project_explanation",
+    "difficulty": "medium",
+    "question_type": "subjective",
+    "core_knowledge": "deployment, health",
+    "question": "During deployment the process reports alive immediately but needs 20 seconds to initialize required dependency connections. The load balancer routes traffic early; users see failures. Design rollout checks.",
+    "reference_answer": "Separate liveness from readiness; only ready after required initialization completes, remove failed readiness instances from routing, drain older connections gracefully, verify real request path and rollback based on meaningful failure/latency signals.",
+    "scoring_rules": {},
+    "tags": [
+      "career",
+      "layer-backend",
+      "pack-v2",
+      "rubric:rolling-health-readiness@1",
+      "deployment",
+      "health"
+    ],
+    "source_reference": "career-backend-v2"
+  },
+  {
+    "title": "Average latency hides a tail regression",
+    "category": "real_business_case",
+    "difficulty": "medium",
+    "question_type": "subjective",
+    "core_knowledge": "observability, metrics",
+    "question": "Median request latency improves from 100ms to 80ms after a release but customers complain. p99 grows from 500ms to 2s. What would you investigate and how decide rollback?",
+    "reference_answer": "Compare percentiles, error/timeout rate and throughput at similar workload/route cohorts; use traces or timing breakdown for slow tails; include failed/timed-out requests appropriately; apply predefined user-facing SLO/guardrail with canary/control and rollback if breached.",
+    "scoring_rules": {},
+    "tags": [
+      "career",
+      "layer-backend",
+      "pack-v2",
+      "rubric:latency-percentile@1",
+      "observability",
+      "metrics"
+    ],
+    "source_reference": "career-backend-v2"
+  },
+  {
+    "title": "A malformed message blocks a partition",
+    "category": "real_business_case",
+    "difficulty": "hard",
+    "question_type": "subjective",
+    "core_knowledge": "messaging, reliability",
+    "question": "A consumer receives one permanently malformed event in an ordered stream. It retries it forever, so later events do not advance. Product permits quarantining malformed events but must not silently lose them. Design handling.",
+    "reference_answer": "Classify transient vs permanent errors; bound retries for transient failure and durably quarantine poison event with stable identity, error context and authorized replay/remediation workflow before advancing offset. Verify ordering implications and document gap/alerts.",
+    "scoring_rules": {},
+    "tags": [
+      "career",
+      "layer-backend",
+      "pack-v2",
+      "rubric:message-poison-retry@1",
+      "messaging",
+      "reliability"
+    ],
+    "source_reference": "career-backend-v2"
+  },
+  {
+    "title": "A large export exhausts application memory",
+    "category": "project_explanation",
+    "difficulty": "medium",
+    "question_type": "subjective",
+    "core_knowledge": "capacity, streaming",
+    "question": "An export endpoint returns 2 million rows. Current code fetches all rows then builds one large JSON object, causing memory failures. It must return all qualifying records once, with consistent output and bounded memory. Propose design.",
+    "reference_answer": "Use cursor/batched iterator over a defined consistent qualifying dataset, stream incrementally or write a durable asynchronous artifact in bounded batches, bound concurrency and handle cancellation/failure without falsely claiming complete output. Measure memory scaling and verify count/content at volume.",
+    "scoring_rules": {},
+    "tags": [
+      "career",
+      "layer-backend",
+      "pack-v2",
+      "rubric:large-export-streaming@1",
+      "capacity",
+      "streaming"
+    ],
+    "source_reference": "career-backend-v2"
+  }
+]

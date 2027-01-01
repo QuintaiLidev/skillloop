@@ -597,7 +597,9 @@ async def test_technical_options_state_and_eligibility(arena, db_session, monkey
             assert len(option["rubric_sha256"]) == 64
             assert set(option["mandatory"]) | set(option["critical"]) == set(CLAIMS[question])
         assert "dummy" not in response.text
-    unsupported = await client.get(URL + "/options", params={"card_id": cards[2].id})
+    # Explicitly unbound behavioral ownership card, not an engineering card
+    # that gains technical rubric coverage in a later reviewed extension.
+    unsupported = await client.get(URL + "/options", params={"card_id": cards[32].id})
     assert unsupported.json()["options"] == []
     for params, expected in [({}, 422), ({"card_id": 0}, 422), ({"card_id": 999999}, 404)]:
         assert (await client.get(URL + "/options", params=params)).status_code == expected

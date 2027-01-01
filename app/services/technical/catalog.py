@@ -1,5 +1,8 @@
 """Versioned packs pinned to immutable seed content, independent of local PKs."""
 from dataclasses import asdict, dataclass
+import json
+from pathlib import Path
+import re
 
 from app.models import KnowledgeCard
 from app.schemas.knowledge_card import KnowledgeCardCreate
@@ -200,6 +203,180 @@ PROFILES = {
     "backend": Profile("Backend", COMMON | BACKEND | SHARED | {"publication", "concurrent-write"}),
     "general": Profile("General / cross-role", COMMON),
 }
+
+# Extensions are reviewed, versioned repository files, never runtime user uploads.
+_MAX_MANIFEST_BYTES = 256_000
+_MAX_SEED_BYTES = 2_000_000
+_MAX_MANIFESTS = 64
+_MAX_SEEDS = 128
+_SLUG = re.compile(r"[a-z][a-z0-9_-]{0,79}")
+_HEX = re.compile(r"[0-9a-f]{64}")
+_REVISION = re.compile(r"[1-9][0-9]{0,19}")
+
+
+class CatalogError(ValueError):
+    """Invalid shipped career catalog; refuse to publish any partial extension."""
+
+
+def _reject_constant(_value):
+    raise CatalogError("nonfinite JSON constant")
+
+
+def _no_duplicates(pairs):
+    value = dict(pairs)
+    if len(value) != len(pairs):
+        raise CatalogError("duplicate JSON field")
+    return value
+
+
+def _read_json(path: Path, limit: int):
+    if path.is_symlink() or not path.is_file():
+        raise CatalogError("not a regular catalog file")
+    try:
+        with path.open("rb") as stream:
+            raw = stream.read(limit + 1)
+        if len(raw) > limit:
+            raise CatalogError("catalog file too large")
+        return json.loads(
+            raw.decode("utf-8"), object_pairs_hook=_no_duplicates,
+            parse_constant=_reject_constant,
+        )
+    except (OSError, UnicodeError, json.JSONDecodeError, RecursionError) as exc:
+        raise CatalogError("cannot read catalog JSON") from exc
+
+
+def _valid_slug(value):
+    return isinstance(value, str) and _SLUG.fullmatch(value) is not None
+
+
+def _valid_text(value, limit):
+    return (
+        isinstance(value, str) and 0 < len(value) <= limit and value == value.strip()
+        and not any(ord(ch) < 32 or ord(ch) == 127 for ch in value)
+    )
+
+
+def _read_seed_fingerprints(seed_dir: Path) -> dict[str, int]:
+    if seed_dir.is_symlink() or not seed_dir.is_dir():
+        raise CatalogError("invalid seed directory")
+    files = sorted(seed_dir.glob("cards_seed_*.json"))
+    if not files or len(files) > _MAX_SEEDS:
+        raise CatalogError("invalid seed file count")
+    result: dict[str, int] = {}
+    for path in files:
+        if not re.fullmatch(r"cards_seed_[a-z0-9_-]+\.json", path.name):
+            raise CatalogError("invalid seed filename")
+        rows = _read_json(path, _MAX_SEED_BYTES)
+        if not isinstance(rows, list) or len(rows) > 10_000:
+            raise CatalogError("invalid seed rows")
+        for row in rows:
+            try:
+                canonical = KnowledgeCardCreate.model_validate(row).model_dump(mode="json")
+                fingerprint = digest(canonical)
+            except (ValueError, TypeError, RecursionError) as exc:
+                raise CatalogError("invalid seed card") from exc
+            result[fingerprint] = result.get(fingerprint, 0) + 1
+    return result
+
+
+def load_extensions(directory: Path, seed_dir: Path,
+                    base_packs: dict[str, Pack], base_profiles: dict[str, Profile]
+                    ) -> tuple[dict[str, Pack], dict[str, Profile]]:
+    """Load all manifests atomically, binding each question to exactly one shipped seed.
+
+    Trusted code controls paths; manifest contents never choose file paths.
+    Raises CatalogError on any malformed extension rather than skipping it.
+    """
+    if directory.is_symlink() or not directory.is_dir():
+        raise CatalogError("invalid technical pack directory")
+    files = sorted(directory.glob("*.json"))
+    if len(files) > _MAX_MANIFESTS:
+        raise CatalogError("too many manifests")
+    packs = dict(base_packs)
+    profiles = dict(base_profiles)
+    if not files:
+        return packs, profiles
+    rows = []
+    for path in files:
+        if not re.fullmatch(r"[a-z0-9_-]+\.json", path.name):
+            raise CatalogError("invalid manifest filename")
+        value = _read_json(path, _MAX_MANIFEST_BYTES)
+        if (not isinstance(value, dict) or set(value) != {"schema_version", "roles", "questions"}
+                or type(value["schema_version"]) is not int or value["schema_version"] != 1
+                or not isinstance(value["roles"], dict) or len(value["roles"]) > 32
+                or not isinstance(value["questions"], list) or not 1 <= len(value["questions"]) <= 256):
+            raise CatalogError("invalid versioned manifest")
+        for role, declaration in value["roles"].items():
+            label = declaration
+            inherited = frozenset()
+            if isinstance(declaration, dict):
+                # Only the frozen six original cross-role cards may be inherited.
+                # Extensions may not change existing roles, chain inheritance,
+                # or grant arbitrary professional rubrics to another occupation.
+                if (set(declaration) != {"label", "extends"}
+                        or declaration["extends"] != ["general"]
+                        or "general" not in base_profiles
+                        or not COMMON <= base_profiles["general"].eligible
+                        or not COMMON <= base_packs.keys()):
+                    raise CatalogError("invalid role inheritance")
+                label = declaration["label"]
+                inherited = COMMON
+            if not _valid_slug(role) or not _valid_text(label, 80) or role in profiles:
+                raise CatalogError("invalid or duplicate role")
+            profiles[role] = Profile(label, inherited)
+        rows.extend(value["questions"])
+    if len(rows) > 2048:
+        raise CatalogError("too many questions")
+    seed_hashes = _read_seed_fingerprints(seed_dir)
+    used_hashes = {pack.card_sha256 for pack in packs.values()}
+    assigned = {role: set(profile.eligible) for role, profile in profiles.items()}
+    for row in rows:
+        if not isinstance(row, dict) or set(row) != {
+            "question_id", "card_sha256", "revision", "roles", "mandatory", "critical"
+        }:
+            raise CatalogError("invalid question fields")
+        qid, fingerprint, revision, roles = (
+            row["question_id"], row["card_sha256"], row["revision"], row["roles"]
+        )
+        if (not _valid_slug(qid) or qid in packs or not isinstance(fingerprint, str)
+                or not _HEX.fullmatch(fingerprint) or fingerprint in used_hashes
+                or seed_hashes.get(fingerprint) != 1 or not isinstance(revision, str)
+                or not _REVISION.fullmatch(revision)):
+            raise CatalogError("invalid, duplicate or unbound question identity")
+        if (not isinstance(roles, list) or not roles or len(roles) > 32
+                or any(not _valid_slug(role) or role not in profiles for role in roles)
+                or len(set(roles)) != len(roles)):
+            raise CatalogError("invalid question role assignment")
+        mandatory, critical = row["mandatory"], row["critical"]
+        for criteria in (mandatory, critical):
+            if (not isinstance(criteria, dict) or not 1 <= len(criteria) <= 12
+                    or any(not _valid_slug(key) or not _valid_text(text, 1000)
+                           for key, text in criteria.items())):
+                raise CatalogError("invalid criterion")
+        if set(mandatory) & set(critical):
+            raise CatalogError("overlapping criterion IDs")
+        packs[qid] = Pack(fingerprint, dict(mandatory), dict(critical), revision)
+        used_hashes.add(fingerprint)
+        for role in roles:
+            assigned[role].add(qid)
+    for role, profile in profiles.items():
+        if not assigned[role]:
+            raise CatalogError("role with no questions")
+        profiles[role] = Profile(profile.label, frozenset(assigned[role]))
+    return packs, profiles
+
+
+# Explicit frozen identity of the previously shipped catalog. This also keeps
+# legacy-only compatibility tests and v1 recommendation plans honest.
+LEGACY_PACK_IDS = frozenset(PACKS)
+LEGACY_ROLE_IDS = frozenset(PROFILES)
+_SEED_DIR = Path(__file__).resolve().parents[3] / "data_seed"
+PACKS, PROFILES = load_extensions(_SEED_DIR / "technical_packs", _SEED_DIR, PACKS, PROFILES)
+EXTENSION_DESCRIPTIONS = frozenset(
+    description
+    for key, pack in PACKS.items() if key not in LEGACY_PACK_IDS
+    for description in (pack.mandatory | pack.critical).values()
+)
 
 
 def card_digest(card: KnowledgeCard) -> str:
